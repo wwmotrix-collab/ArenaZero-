@@ -20,7 +20,7 @@
     .admin-arena{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px;border:1px solid var(--border);border-radius:16px;background:var(--glass)}
     .admin-arena small{display:block;color:var(--muted)}
     .admin-arena button{border:1px solid var(--border);border-radius:12px;padding:9px 12px;background:var(--glass2);color:#fff;font-weight:800}
-    .admin-hidden{display:none!important}
+    .admin-hidden{display:none!important}.admin-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}.admin-tab{border:1px solid var(--border);border-radius:12px;padding:10px 14px;background:var(--glass2);color:#fff;font-weight:800}.admin-tab.active{background:var(--neon);color:#080d16;border-color:var(--neon)}.admin-row{padding:13px;border:1px solid var(--border);border-radius:14px;background:var(--glass);display:flex;justify-content:space-between;gap:12px;align-items:center}.admin-row small{display:block;color:var(--muted)}
     @media(max-width:600px){.admin-grid{grid-template-columns:1fr 1fr}.admin-head{align-items:flex-start;flex-direction:column}.admin-arena{align-items:flex-start;flex-direction:column}}
   </style>
 </head>
@@ -45,11 +45,26 @@
         <div class="admin-stat"><span>Players</span><strong id="total-players">—</strong></div>
         <div class="admin-stat"><span>Partidas</span><strong id="total-matches">—</strong></div>
       </div>
-      <div class="panel">
-        <div class="admin-head"><h2>Arenas recentes</h2><div><button id="refresh" class="btn ghost" type="button">Atualizar</button><button id="rebuild-rankings" class="btn primary" type="button">Atualizar rankings públicos</button><button id="sanitize-public-matches" class="btn ghost" type="button">Sanitizar convites antigos</button></div></div>
+      <nav class="admin-tabs" aria-label="Módulos administrativos">
+        <button class="admin-tab active" data-admin-view="arenas" type="button">Arenas e catálogo</button>
+        <button class="admin-tab" data-admin-view="players" type="button">Jogadores</button>
+        <button class="admin-tab" data-admin-view="matches" type="button">Partidas</button>
+      </nav>
+      <section id="admin-arenas-panel" class="panel">
+        <div class="admin-head"><h2>Arenas e catálogo</h2><div><button id="refresh" class="btn ghost" type="button">Atualizar</button><button id="rebuild-rankings" class="btn primary" type="button">Atualizar rankings públicos</button><button id="sanitize-public-matches" class="btn ghost" type="button">Sanitizar convites antigos</button></div></div>
         <div id="arenas-list" class="admin-table"></div>
         <button id="load-more" class="btn ghost" type="button">Carregar mais arenas</button>
-      </div>
+      </section>
+      <section id="admin-players-panel" class="panel admin-hidden">
+        <div class="admin-head"><h2>Jogadores da plataforma</h2><button id="refresh-players" class="btn ghost" type="button">Atualizar lista</button></div>
+        <div id="players-list" class="admin-table"></div>
+        <button id="load-more-players" class="btn ghost" type="button">Carregar mais jogadores</button>
+      </section>
+      <section id="admin-matches-panel" class="panel admin-hidden">
+        <div class="admin-head"><h2>Partidas da plataforma</h2><button id="refresh-matches" class="btn ghost" type="button">Atualizar lista</button></div>
+        <div id="matches-list" class="admin-table"></div>
+        <button id="load-more-matches" class="btn ghost" type="button">Carregar mais partidas</button>
+      </section>
       <p id="admin-status" class="hint" role="status"></p>
     </section>
   </main>
