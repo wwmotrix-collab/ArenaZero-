@@ -68,7 +68,7 @@ As agregações devem ser produzidas por Cloud Functions/rotinas confiáveis, n�
 | Ranking de jogadores dentro do contexto de arena | Parcial: lista até 50 por XP |
 | Filtro de jogador por esporte | Parcial: usa `statsBySport` quando disponível |
 | XP, níveis e barra de evolução | Implementado na branch; precisa integração/testes reais |
-| MMR e estatísticas por esporte | Campos já exibidos quando existem; fórmula e consolidação não auditadas |
+| MMR e estatísticas por esporte | Campos exibidos; cálculo agora tem callable transacional na branch, ainda sem teste integrado |
 | Ranking global de jogadores entre arenas | Não implementado |
 | Ranking feminino/masculino com preferência e privacidade | Não implementado |
 | Ranking de arenas | Não implementado |
@@ -81,7 +81,7 @@ As agregações devem ser produzidas por Cloud Functions/rotinas confiáveis, n�
 ## Dependências e bloqueadores
 
 1. Fechar regras Firestore e isolamento multi-arena; a branch ainda contém regras abertas.
-2. Centralizar finalização de partidas e cálculo idempotente de XP/MMR no backend.
+2. A callable `submitMatchResult` agora processa resultado, XP e MMR em transação no backend e registra `processedMatchResults/{matchId}`; falta validar no Emulator Suite e revisar regras/autorização.
 3. Definir identidade global de jogador: o mesmo atleta precisa ser reconhecido entre arenas sem expor identificadores privados.
 4. Definir consentimento, visibilidade pública e política específica para menores.
 5. Criar agregações/snapshots, índices e testes de integridade.
@@ -96,3 +96,16 @@ As agregações devem ser produzidas por Cloud Functions/rotinas confiáveis, n�
 - Um atleta pode sair do ranking público sem apagar seu histórico privado.
 - Período, regra, elegibilidade e última atualização ficam visíveis.
 - Rankings podem ser pausados e auditados pelo ADM.
+
+
+## Atualização de implementação — fase backend de resultados
+
+Na branch `feature/battle-lobby-saas-v2`:
+- Criada callable `submitMatchResult`, autenticada e restrita ao `ownerUid` da arena associada à partida.
+- Resultado, estatísticas gerais e por esporte, XP e MMR são gravados numa única transação.
+- `processedMatchResults/{matchId}` e o estado final da partida impedem aplicação duplicada.
+- A interface da arena passou a enviar placar para a callable em vez de atualizar diretamente jogadores e partida.
+- MMR global e MMR por esporte são calculados separadamente.
+- A escolha de melhor jogador fica restrita aos titulares.
+
+**Ainda não pronto para produção:** não há testes de integração no Emulator Suite; as regras Firestore continuam abertas; o fluxo de criação/entrada de jogadores ainda usa escrita direta do cliente; o mecanismo anti-abuso antigo ainda não foi migrado para o servidor; identidade global e consentimento de perfil público continuam pendentes.
