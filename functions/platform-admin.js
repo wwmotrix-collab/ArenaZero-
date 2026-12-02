@@ -35,6 +35,10 @@ exports.getPlatformOverview = onCall({ region: 'southamerica-east1' }, async (re
         name: String(data.name || 'Arena sem nome'),
         phone: String(data.phone || ''),
         status: String(data.status || 'active'),
+        courts: (Array.isArray(data.courts) ? data.courts : []).map((item) => ({ id: String(item.id || ''), name: String(item.name || '').slice(0, 60) })),
+        sports: (Array.isArray(data.sports) ? data.sports : []).map((item) => ({ id: String(item.id || ''), name: String(item.name || '').slice(0, 60) })),
+        spaces: (Array.isArray(data.spaces) ? data.spaces : []).map((item) => ({ id: String(item.id || ''), name: String(item.name || '').slice(0, 60), type: String(item.type || 'outro'), capacity: Number(item.capacity || 0), active: item.active !== false })),
+        products: (Array.isArray(data.products) ? data.products : []).map((item) => ({ id: String(item.id || ''), name: String(item.name || '').slice(0, 60), category: String(item.category || 'outro'), priceCents: Math.max(0, Number(item.priceCents || 0)), active: item.active !== false })),
         createdAt: data.createdAt || null,
       };
     }),
