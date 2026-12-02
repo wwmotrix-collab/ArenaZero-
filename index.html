@@ -30,8 +30,11 @@
         </div>
         <div id="tab-arena" class="tab-content">
           <label>WhatsApp da arena</label><input id="arena-phone" type="tel" placeholder="(51) 99999-9999" inputmode="numeric" />
-          <label>Senha</label><input id="arena-password" type="password" placeholder="senha de acesso" />
-          <button class="btn primary" onclick="ArenaApp.loginArena()">Entrar no painel</button>
+          <label>Senha antiga da arena (necessária somente na primeira migração)</label><input id="arena-password" type="password" placeholder="senha atual cadastrada" />
+          <button id="arena-sms-button" class="btn primary" onclick="ArenaApp.loginArena()">Enviar código de acesso por SMS</button>
+          <div id="arena-recaptcha"></div>
+          <div id="arena-otp-area" class="hidden"><label>Código recebido por SMS</label><input id="arena-otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" /><button class="btn primary" onclick="ArenaApp.confirmArenaCode()">Confirmar e entrar</button></div>
+          <p class="hint">Na primeira entrada, confirme também a senha antiga para vincular sua arena à conta. Depois, o acesso será pelo SMS.</p>
           <button class="btn ghost" onclick="ArenaApp.showScreen('register-arena')">Criar arena</button>
         </div>
         <div id="tab-player" class="tab-content hidden">
