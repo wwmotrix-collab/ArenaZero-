@@ -5,6 +5,16 @@ const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 if (!getApps().length) initializeApp();
 const db = getFirestore();
 
+
+function publicPlayerEntry(entry) {
+  const team = ['team1', 'team2', 'reserve'].includes(entry?.team) ? entry.team : 'reserve';
+  return { id: String(entry?.id || ''), name: String(entry?.name || 'Jogador').trim().slice(0, 40), role: entry?.role === 'capitao' ? 'capitao' : 'player', team, joinedAt: String(entry?.joinedAt || ''), result: ['win', 'loss', 'draw'].includes(entry?.result) ? entry.result : null, bestPlayer: entry?.bestPlayer === true };
+}
+function publicSport(sport = {}) {
+  return { id: String(sport.id || ''), name: String(sport.name || 'Esporte').slice(0, 60), playersPerTeam: Math.max(1, Number(sport.playersPerTeam || 1)), teams: 2, reservePercent: Math.max(0, Math.min(100, Number(sport.reservePercent || 0))), theme: String(sport.theme || '').slice(0, 24), emoji: String(sport.emoji || '').slice(0, 8) };
+}
+function publicCourt(court = {}) { return { id: String(court.id || ''), name: String(court.name || 'Quadra').slice(0, 60) }; }
+
 function expectedScore(own, opponent) {
   return 1 / (1 + Math.pow(10, (opponent - own) / 400));
 }
@@ -34,11 +44,14 @@ exports.submitMatchResult = onCall({ region: 'southamerica-east1' }, async (requ
       transaction.get(processedRef),
     ]);
     if (!matchSnap.exists) throw new HttpsError('not-found', 'Partida não encontrada.');
-    if (processedSnap.exists || matchSnap.data().status === 'finalizada') {
+    const match = matchSnap.data();
+    if (processedSnap.exists || match.status === 'finalizada') {
       throw new HttpsError('already-exists', 'Esta partida já teve o resultado processado.');
     }
+    if (!['em_andamento', 'formada'].includes(match.status)) {
+      throw new HttpsError('failed-precondition', 'Somente partidas em andamento ou formadas podem receber resultado.');
+    }
 
-    const match = matchSnap.data();
     const publicRef = db.collection('publicMatches').doc(String(match.token || ''));
     const publicSnap = await transaction.get(publicRef);
     const arenaId = String(match.arenaId || '');
@@ -156,12 +169,18 @@ exports.submitMatchResult = onCall({ region: 'southamerica-east1' }, async (requ
       status: 'finalizada',
       updatedAt: FieldValue.serverTimestamp(),
     });
-    if (publicSnap.exists) transaction.update(publicRef, {
-      players: resultPlayers,
-      result,
-      status: 'finalizada',
-      updatedAt: FieldValue.serverTimestamp(),
-    });
+    if (publicSnap.exists) transaction.set(publicRef, {
+      projectionVersion: 2, matchId, token: String(match.token || ''),
+      arena: { id: arenaId, name: String(match.arena?.name || arenaSnap.data().name || 'Arena').slice(0, 80) },
+      sportId: String(match.sportId || ''), sport: publicSport(match.sport || {}),
+      courtId: String(match.courtId || ''), court: publicCourt(match.court || {}),
+      date: String(match.date || ''), time: String(match.time || ''),
+      captainName: String(match.captainName || '').slice(0, 40),
+      required: Math.max(1, Number(match.required || 1)),
+      players: resultPlayers.map(publicPlayerEntry),
+      result: { team1Score, team2Score, winner, bestPlayerName: resultPlayers.find((p) => p.playerId === bestPlayerId)?.name || null, submittedAt: result.submittedAt },
+      status: 'finalizada', createdAt: match.createdAt || FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
+    }, { merge: false });
     transaction.create(processedRef, {
       matchId,
       arenaId,
