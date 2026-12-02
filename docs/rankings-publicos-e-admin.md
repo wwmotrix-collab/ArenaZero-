@@ -167,3 +167,16 @@ A inspeção estática atual encontrou zero chamadas diretas de `addDoc`, `setDo
 - A tela de ranking não consulta mais diretamente a coleção `players`.
 
 **Ainda não existe a página pública global `/rankings` nem os rankings consolidados de arenas e modalidades.** O ranking atual é a visão de atletas autorizados no painel da arena.
+
+
+## Vitrine pública — primeira versão preparada
+
+- Criada a página `rankings.html`, com abas de atletas por MMR, XP, modalidade, feminino, masculino, arenas e esportes.
+- Criado `js/public-rankings.js`, que lê somente o snapshot público `publicRankings/current`.
+- Criada a rotina agendada `refreshPublicRankings`, diária no fuso `America/Sao_Paulo`.
+- O snapshot inclui somente jogadores que aceitaram aparecer publicamente; categorias feminina/masculina são autodeclaradas.
+- Ranking de arenas e modalidades mede atividade (partidas concluídas e atletas ativos), não qualidade ou avaliação.
+- A regra de leitura permite apenas o documento publicado `publicRankings/current`; o cliente não pode gravar snapshots.
+- Link para rankings adicionado à página inicial.
+
+**Dependências de publicação:** implantar Cloud Functions e regras após fechar os bloqueadores; ativar Firebase Phone Auth e configurar SMS. A primeira execução agendada gera o snapshot; ainda não existe publicação manual/controle de temporada no ADM.
