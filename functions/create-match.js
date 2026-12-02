@@ -14,6 +14,34 @@ function normalizeBrazilPhone(value) {
 function phoneKey(phone) {
   return crypto.createHash('sha256').update(phone).digest('hex');
 }
+
+function publicPlayerEntry(entry) {
+  const team = ['team1', 'team2', 'reserve'].includes(entry?.team) ? entry.team : 'reserve';
+  return {
+    id: String(entry?.id || ''),
+    name: String(entry?.name || 'Jogador').trim().slice(0, 40),
+    role: entry?.role === 'capitao' ? 'capitao' : 'player',
+    team,
+    joinedAt: String(entry?.joinedAt || ''),
+    result: ['win', 'loss', 'draw'].includes(entry?.result) ? entry.result : null,
+    bestPlayer: entry?.bestPlayer === true,
+  };
+}
+function publicSport(sport = {}) {
+  return {
+    id: String(sport.id || ''),
+    name: String(sport.name || 'Esporte').slice(0, 60),
+    playersPerTeam: Math.max(1, Number(sport.playersPerTeam || 1)),
+    teams: Math.max(2, Math.min(2, Number(sport.teams || 2))),
+    reservePercent: Math.max(0, Math.min(100, Number(sport.reservePercent || 0))),
+    theme: String(sport.theme || '').slice(0, 24),
+    emoji: String(sport.emoji || '').slice(0, 8),
+  };
+}
+function publicCourt(court = {}) {
+  return { id: String(court.id || ''), name: String(court.name || 'Quadra').slice(0, 60) };
+}
+
 function token() {
   return crypto.randomBytes(6).toString('hex').toUpperCase() + Date.now().toString(36).slice(-4).toUpperCase();
 }
@@ -79,12 +107,9 @@ exports.createArenaMatch = onCall({ region: 'southamerica-east1' }, async (reque
       xpEarned: 0,
       mmrDelta: 0,
     };
-    const publicArena = {
-      id: arenaRef.id,
-      name: String(arena.name || 'Arena'),
-      courts: Array.isArray(arena.courts) ? arena.courts : [],
-      sports: Array.isArray(arena.sports) ? arena.sports : [],
-    };
+    const publicArena = { id: arenaRef.id, name: String(arena.name || 'Arena').slice(0, 80) };
+    const publicSportData = publicSport(sport);
+    const publicCourtData = publicCourt(court);
     const newMatch = {
       token: matchToken,
       arenaId: arenaRef.id,
@@ -127,15 +152,15 @@ exports.createArenaMatch = onCall({ region: 'southamerica-east1' }, async (reque
       token: matchToken,
       arena: publicArena,
       sportId,
-      sport,
+      sport: publicSportData,
       courtId,
-      court,
+      court: publicCourtData,
       date,
       time,
       captainName,
       required,
       status: 'aberta',
-      players: [captain],
+      players: [publicPlayerEntry(captain)],
       createdAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
     });
