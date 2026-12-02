@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, setDoc } from 'firebase/firestore';
 
 const projectId = 'demo-arena-zero-rules';
 const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
@@ -36,7 +36,7 @@ test('convite público permite somente leitura direta por token', async () => {
   const db = env.unauthenticatedContext().firestore();
   await assertSucceeds(getDoc(doc(db, 'publicMatches', 'INVITE-TEST-123')));
   await assertFails(setDoc(doc(db, 'publicMatches', 'INVITE-TEST-123'), { injected: true }));
-  await assertFails(getDoc(doc(db, 'publicMatches', 'token-inexistente')));
+  await assertFails(getDocs(collection(db, 'publicMatches')));
 });
 
 test('snapshot atual de rankings é público e somente leitura', async () => {
