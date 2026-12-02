@@ -180,3 +180,6 @@ A inspeção estática atual encontrou zero chamadas diretas de `addDoc`, `setDo
 - Link para rankings adicionado à página inicial.
 
 **Dependências de publicação:** implantar Cloud Functions e regras após fechar os bloqueadores; ativar Firebase Phone Auth e configurar SMS. A primeira execução agendada gera o snapshot; ainda não existe publicação manual/controle de temporada no ADM.
+
+
+A página pública também permite filtrar os rankings feminino e masculino por modalidade. A categoria é autodeclarada e não é inferida pelo sistema.
