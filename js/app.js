@@ -1,6 +1,7 @@
 import { firebaseConfig } from './firebase-config.js';
 import { playerProgress } from './player-progression.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js';
+import { getAuth, RecaptchaVerifier, signInWithPhoneNumber, signOut } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js';
 import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-functions.js';
 import { getFirestore, collection, doc, addDoc, getDoc, getDocs, setDoc, updateDoc, query, where, orderBy, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js';
 
@@ -10,6 +11,9 @@ const makeToken = () => Math.random().toString(36).slice(2, 8).toUpperCase() + D
 const hasFirebase = firebaseConfig?.projectId && !String(firebaseConfig.projectId).includes('COLE_');
 const app = hasFirebase ? initializeApp(firebaseConfig) : null;
 const db = hasFirebase ? getFirestore(app) : null;
+const auth = hasFirebase ? getAuth(app) : null;
+let arenaRecaptcha = null;
+let arenaConfirmation = null;
 let state = { arena: null, arenas: [], matches: [], players: [] };
 let currentMatchId = null;
 let currentMatch = null;
@@ -46,8 +50,52 @@ async function showScreen(name){document.querySelectorAll('.screen').forEach(s=>
 async function fetchArena(id){if(!id||!requireDb())return null;return docData(await getDoc(doc(db,'arenas',id)))}
 async function loadArenaSession(){const id=sessionArenaId(); if(id) state.arena=await fetchArena(id); return state.arena}
 async function registerArena(){if(!requireDb())return;const name=normalizeName($('reg-arena-name').value),phone=cleanPhone($('reg-arena-phone').value),password=$('reg-arena-password').value.trim();if(!name||phone.length<10||password.length<4)return toast('Preencha nome, WhatsApp válido e senha com 4+ caracteres.');const exists=await getDocs(query(refPath('arenas'),where('phone','==',phone),limit(1)));if(!exists.empty)return toast('Esse WhatsApp já tem painel. Entre com a senha.');const arena={name,phone,password,courts:[],sports:[],createdAt:nowIso(),updatedAt:nowIso()};const ref=await addDoc(refPath('arenas'),arena);state.arena={id:ref.id,...arena};setSessionArena(ref.id);toast('Arena criada. Configure quadras e esportes.');showScreen('settings')}
-async function loginArena(){if(!requireDb())return;const phone=cleanPhone($('arena-phone').value),password=$('arena-password').value.trim();const snap=await getDocs(query(refPath('arenas'),where('phone','==',phone),where('password','==',password),limit(1)));if(snap.empty)return toast('Arena não encontrada ou senha incorreta.');state.arena={id:snap.docs[0].id,...snap.docs[0].data()};setSessionArena(state.arena.id);showScreen('arena-dashboard')}
-function logout(){state.arena=null;setSessionArena(null);showScreen('login')}
+async function loginArena(){
+ if(!requireDb())return;
+ const phone=cleanPhone($('arena-phone').value);
+ if(phone.length<10)return toast('Informe o WhatsApp com DDD.');
+ try{
+  auth.languageCode='pt-BR';
+  if(!arenaRecaptcha)arenaRecaptcha=new RecaptchaVerifier(auth,'arena-recaptcha',{size:'normal'});
+  arenaConfirmation=await signInWithPhoneNumber(auth,'+55'+phone,arenaRecaptcha);
+  $('arena-otp-area')?.classList.remove('hidden');
+  toast('Código enviado por SMS. Digite os 6 números recebidos.');
+ }catch(error){
+  arenaRecaptcha?.clear();arenaRecaptcha=null;
+  toast(error?.message||'Não foi possível enviar o SMS.');
+ }
+}
+async function confirmArenaCode(){
+ if(!arenaConfirmation)return toast('Solicite primeiro o código por SMS.');
+ const code=String($('arena-otp')?.value||'').replace(/\\D/g,'');
+ if(code.length!==6)return toast('Informe o código de 6 dígitos.');
+ try{
+  const credential=await arenaConfirmation.confirm(code);
+  const functions=getFunctions(app,'southamerica-east1');
+  const claimArenaOwnership=httpsCallable(functions,'claimArenaOwnership');
+  const getOwnedArena=httpsCallable(functions,'getOwnedArena');
+  const legacyPassword=$('arena-password')?.value||'';
+  try{await claimArenaOwnership({legacyPassword});}
+  catch(error){
+   if(!String(error?.code||'').includes('already-exists'))throw error;
+  }
+  const response=await getOwnedArena({});
+  state.arena=response.data;
+  if(!state.arena?.id)throw new Error('A conta autenticada ainda não possui uma arena vinculada.');
+  setSessionArena(state.arena.id);
+  arenaConfirmation=null;
+  toast('Acesso seguro confirmado.');
+  showScreen('arena-dashboard');
+ }catch(error){
+  await signOut(auth).catch(()=>{});
+  toast(error?.message||'Não foi possível confirmar o acesso à arena.');
+ }
+}
+function logout(){
+ state.arena=null;setSessionArena(null);arenaConfirmation=null;
+ if(auth)signOut(auth).catch(()=>{});
+ showScreen('login');
+}
 async function saveArenaPatch(patch){if(!state.arena)return;state.arena={...state.arena,...patch,updatedAt:nowIso()};await updateDoc(doc(db,'arenas',state.arena.id),{...patch,updatedAt:nowIso()})}
 function escapeHtml(value=''){return String(value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))}
 function arenaSpaces(arena=state.arena){return Array.isArray(arena?.spaces)?arena.spaces:[]}
@@ -137,6 +185,6 @@ async function saveResult(){
  }
 }
 async function initDeepLink(){if(!requireDb())return false;const hash=decodeURIComponent(location.hash||''),params=new URLSearchParams(location.search),token=params.get('partida')||params.get('token')||(hash.includes('partida=')?hash.split('partida=')[1]:'');if(token){const m=await findMatch(token);if(m){currentMatchId=m.id;currentMatch=m;showScreen('invite');return true}}return false}
-async function init(){if(!hasFirebase){showConfigAlert();showScreen('login');return}await loadArenaSession();document.querySelectorAll('.tab-btn').forEach(btn=>btn.addEventListener('click',()=>setTabs(btn.dataset.tab)));if(!(await initDeepLink()))showScreen(state.arena?'arena-dashboard':'login')}
-window.ArenaApp={showScreen,registerArena,loginArena,logout,addCourt,addSport,addSpace,addProduct,showCreateMatch,previewCapacity,createMatch,openMatchFromToken,joinMatch,shareCurrentMatch,gotoInviteStep,checkJoinForm,openMap,selectTeam,showRanking,renderRanking,saveResult};
+async function init(){if(!hasFirebase){showConfigAlert();showScreen('login');return}document.querySelectorAll('.tab-btn').forEach(btn=>btn.addEventListener('click',()=>setTabs(btn.dataset.tab)));if(auth?.currentUser){try{const getOwnedArena=httpsCallable(getFunctions(app,'southamerica-east1'),'getOwnedArena');state.arena=(await getOwnedArena({})).data}catch{state.arena=null}}if(!(await initDeepLink()))showScreen(state.arena?'arena-dashboard':'login')}
+window.ArenaApp={showScreen,registerArena,loginArena,confirmArenaCode,logout,addCourt,addSport,addSpace,addProduct,showCreateMatch,previewCapacity,createMatch,openMatchFromToken,joinMatch,shareCurrentMatch,gotoInviteStep,checkJoinForm,openMap,selectTeam,showRanking,renderRanking,saveResult};
 init();
