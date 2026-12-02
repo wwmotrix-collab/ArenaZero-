@@ -74,3 +74,28 @@ exports.setArenaPlatformStatus = onCall({ region: 'southamerica-east1' }, async 
 
   return { success: true, arenaId, status };
 });
+
+exports.listPlatformArenas = onCall({ region: 'southamerica-east1' }, async (request) => {
+  requirePlatformAdmin(request);
+  const pageSize = Math.min(100, Math.max(1, Number(request.data?.pageSize) || 25));
+  let query = db.collection('arenas').orderBy('createdAt', 'desc').limit(pageSize);
+  const cursorId = String(request.data?.cursorId || '').trim();
+  if (cursorId) {
+    const cursor = await db.collection('arenas').doc(cursorId).get();
+    if (cursor.exists) query = query.startAfter(cursor);
+  }
+  const snapshot = await query.get();
+  return {
+    arenas: snapshot.docs.map((doc) => {
+      const data = doc.data();
+      return {
+        id: doc.id,
+        name: String(data.name || 'Arena sem nome'),
+        phone: String(data.phone || ''),
+        status: String(data.status || 'active'),
+        createdAt: data.createdAt || null,
+      };
+    }),
+    nextCursor: snapshot.size === pageSize ? snapshot.docs[snapshot.docs.length - 1].id : null,
+  };
+});
