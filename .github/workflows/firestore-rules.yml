@@ -1,11 +1,13 @@
 name: Firestore security rules
 on:
+  workflow_dispatch:
   pull_request:
     paths:
       - 'firestore.rules'
       - 'test/**'
       - 'firebase.json'
       - 'package.json'
+      - '.github/workflows/**'
   push:
     branches:
       - main
@@ -15,6 +17,7 @@ on:
       - 'test/**'
       - 'firebase.json'
       - 'package.json'
+      - '.github/workflows/**'
 jobs:
   rules-tests:
     runs-on: ubuntu-latest
