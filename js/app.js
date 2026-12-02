@@ -247,7 +247,7 @@ async function confirmJoinMatch(){
   sessionStorage.setItem(`arenaZeroPlayerTeam:${currentMatch.token}`,response.data.team);
   sessionStorage.setItem(`arenaZeroPlayerId:${currentMatch.token}`,response.data.playerId);
   const identity=httpsCallable(getFunctions(app,'southamerica-east1'),'claimPlayerIdentity');
-  await identity({playerId:response.data.playerId,displayName:pendingPlayerJoin.name,publicOptIn:false,category:'unspecified'}).catch(()=>{});
+  await identity({playerId:response.data.playerId,displayName:pendingPlayerJoin.name,publicOptIn:Boolean($('join-public-ranking')?.checked),category:$('join-public-category')?.value||'unspecified'}).catch(()=>{});
   playerConfirmation=null;pendingPlayerJoin=null;
   currentMatch=await currentInvite();
   $('join-name').value='';$('join-phone').value='';
