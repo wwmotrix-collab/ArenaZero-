@@ -6,3 +6,4 @@ exports.claimPlayerIdentity = require('./player-identity').claimPlayerIdentity;
 exports.setPlayerProfileVisibility = require('./player-identity').setPlayerProfileVisibility;
 exports.claimArenaOwnership = require('./arena-ownership').claimArenaOwnership;
 exports.getOwnedArena = require('./arena-ownership').getOwnedArena;
+exports.registerArena = require('./arena-registration').registerArena;
