@@ -13,3 +13,4 @@ exports.updateOwnedArenaConfig = require('./arena-management').updateOwnedArenaC
 exports.listOwnedArenaMatches = require('./arena-management').listOwnedArenaMatches;
 exports.getOwnedMatch = require('./arena-ranking').getOwnedMatch;
 exports.getArenaPlayerRanking = require('./arena-ranking').getArenaPlayerRanking;
+exports.refreshPublicRankings = require('./public-rankings').refreshPublicRankings;
