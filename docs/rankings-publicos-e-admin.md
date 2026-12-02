@@ -120,3 +120,14 @@ Criado `functions/player-identity.js`:
 - Não copia telefone, e-mail ou UID para o perfil público.
 
 Limites conhecidos: a aplicação atual ainda usa senha de arena armazenada em documento e sessão local, e não oferece Firebase Authentication para jogadores. Portanto as callables são infraestrutura preparada, não fluxo completo utilizável ainda. A migração da autenticação da arena e a experiência de login/verificação do atleta continuam bloqueadores. A categoria é autodeclarada e não deve ser inferida; política de menores e consentimento apropriado precisam ser definidos antes de expor rankings segmentados.
+
+
+## Migração de titularidade das arenas
+
+Criada a callable `claimArenaOwnership` em `functions/arena-ownership.js`:
+- Exige autenticação Firebase com telefone verificado.
+- Localiza uma arena pelo telefone já cadastrado e valida correspondência.
+- Vincula `ownerUid` ao UID autenticado, sem permitir que outra conta reivindique a mesma arena.
+- Recusa números duplicados associados a mais de uma arena.
+
+**Ainda falta:** implementar no navegador o fluxo Firebase Phone Auth/SMS e a verificação reCAPTCHA, orientar a recuperação das contas antigas e retirar o login por senha local depois de validar a migração. As arenas existentes ainda não possuem `ownerUid`, portanto `submitMatchResult` só ficará operacional após a reivindicação de titularidade.
