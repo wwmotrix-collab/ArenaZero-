@@ -1,4 +1,5 @@
 const { onSchedule } = require('firebase-functions/v2/scheduler');
+const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { initializeApp, getApps } = require('firebase-admin/app');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 
@@ -15,11 +16,7 @@ function ranked(items, key, limit = 100) {
     .map((item, index) => ({ ...item, rank: index + 1 }));
 }
 
-exports.refreshPublicRankings = onSchedule({
-  schedule: 'every 24 hours',
-  timeZone: 'America/Sao_Paulo',
-  region: 'southamerica-east1',
-}, async () => {
+async function buildPublicRankingsSnapshot() {
   const [profileSnap, matchesSnap] = await Promise.all([
     db.collection('publicPlayerProfiles').where('visibility', '==', 'public').limit(500).get(),
     db.collection('matches').where('status', '==', 'finalizada').limit(2000).get(),
@@ -152,4 +149,18 @@ exports.refreshPublicRankings = onSchedule({
   };
 
   await db.collection('publicRankings').doc('current').set(snapshot);
+  return { generatedAt: snapshot.generatedAt, playerCount: snapshot.playerCount, arenaCount: snapshot.arenaCount, sportCount: snapshot.sportCount };
+}
+
+exports.refreshPublicRankings = onSchedule({
+  schedule: 'every 24 hours',
+  timeZone: 'America/Sao_Paulo',
+  region: 'southamerica-east1',
+}, buildPublicRankingsSnapshot);
+
+exports.rebuildPublicRankings = onCall({ region: 'southamerica-east1' }, async (request) => {
+  if (!request.auth || request.auth.token.platform_admin !== true) {
+    throw new HttpsError('permission-denied', 'Somente o administrador global pode republicar os rankings.');
+  }
+  return buildPublicRankingsSnapshot();
 });
