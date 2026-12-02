@@ -466,3 +466,8 @@
 .battle-particle{position:absolute;width:7px;height:7px;border-radius:2px;background:var(--particle-color);box-shadow:0 0 12px var(--particle-color);opacity:0;animation:battle-burst 1.25s cubic-bezier(.12,.7,.2,1) var(--particle-delay) forwards}
 @keyframes battle-burst{0%{opacity:0;transform:translate(0,0) scale(.2) rotate(0)}12%{opacity:1}100%{opacity:0;transform:translate(var(--particle-x),var(--particle-y)) scale(0) rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.battle-join-banner,.battle-particle{animation:none!important;transition:none!important}.battle-join-banner{transform:translate(-50%,0)}}
+
+
+.player-xp-track{height:5px;margin-top:8px;border-radius:99px;background:rgba(255,255,255,.09);overflow:hidden}
+.player-xp-track i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--green),var(--cyan));box-shadow:0 0 12px rgba(0,255,136,.28)}
+.player-xp-next{display:block;margin-top:4px;color:rgba(255,255,255,.42);font-size:.75rem}
