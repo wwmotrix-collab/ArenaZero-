@@ -50,6 +50,7 @@ function render() {
 }
 function setTab(tab) {
   activeTab = tab;
+  if (tab === 'sport' && sportSelect.value === 'all' && sportSelect.options.length > 1) sportSelect.selectedIndex = 1;
   tabs.forEach((button) => button.classList.toggle('active', button.dataset.tab === tab));
   render();
 }
