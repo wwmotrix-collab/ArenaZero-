@@ -186,3 +186,11 @@ A página pública também permite filtrar os rankings feminino e masculino por 
 
 
 O painel global agora também possui ação manual **Atualizar rankings públicos**, protegida pela callable `rebuildPublicRankings`, que exige a custom claim `platform_admin`. A rotina agendada diária continua ativa como atualização automática.
+
+
+## Gestão de privacidade pelo atleta
+
+- Criada a página `player-profile.html`, acessível também pelo login do jogador.
+- O atleta autentica com SMS, consulta seu perfil vinculado e pode alterar nome público, adesão ao ranking e categoria autodeclarada.
+- A retirada do consentimento define o perfil como privado; o histórico de partidas permanece.
+- Callables `getMyPlayerProfile` e `setPlayerProfileVisibility` operam somente sobre o perfil vinculado ao UID autenticado.
