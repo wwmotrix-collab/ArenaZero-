@@ -30,6 +30,7 @@ exports.updateOwnedArenaConfig = onCall({ region: 'southamerica-east1' }, async 
     if (!snap.exists || snap.data().ownerUid !== request.auth.uid) {
       throw new HttpsError('permission-denied', 'Você não administra esta arena.');
     }
+    if (snap.data().status === 'suspended') throw new HttpsError('permission-denied', 'Esta arena está suspensa pela administração da plataforma.');
     tx.update(ref, { ...patch, updatedAt: FieldValue.serverTimestamp() });
   });
   return { updated: keys };
@@ -40,6 +41,7 @@ exports.listOwnedArenaMatches = onCall({ region: 'southamerica-east1' }, async (
   const arenas = await db.collection('arenas').where('ownerUid', '==', request.auth.uid).limit(2).get();
   if (arenas.empty) throw new HttpsError('not-found', 'Nenhuma arena vinculada à conta.');
   if (arenas.size > 1) throw new HttpsError('failed-precondition', 'Conta vinculada a mais de uma arena.');
+  if (arenas.docs[0].data().status === 'suspended') throw new HttpsError('permission-denied', 'Esta arena está suspensa pela administração da plataforma.');
   const arenaId = arenas.docs[0].id;
   const snap = await db.collection('matches').where('arenaId', '==', arenaId).orderBy('createdAt', 'desc').limit(50).get();
   return {
@@ -55,6 +57,7 @@ exports.cancelOwnedMatch = onCall({ region: 'southamerica-east1' }, async (reque
   const arenas = await db.collection('arenas').where('ownerUid', '==', request.auth.uid).limit(2).get();
   if (arenas.empty) throw new HttpsError('not-found', 'Nenhuma arena vinculada à conta.');
   if (arenas.size > 1) throw new HttpsError('failed-precondition', 'Conta vinculada a mais de uma arena.');
+  if (arenas.docs[0].data().status === 'suspended') throw new HttpsError('permission-denied', 'Esta arena está suspensa pela administração da plataforma.');
   const arenaId = arenas.docs[0].id;
   const matchRef = db.collection('matches').doc(matchId);
   return db.runTransaction(async (tx) => {
