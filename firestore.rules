@@ -4,7 +4,7 @@ service cloud.firestore {
     // Convites usam tokens aleatórios não enumeráveis. Permitir apenas get,
     // nunca listagem; a projeção contém somente dados necessários ao lobby.
     match /publicMatches/{token} {
-      allow get: if true;
+      allow get: if resource.data.projectionVersion == 2;
       allow list, create, update, delete: if false;
     }
 
