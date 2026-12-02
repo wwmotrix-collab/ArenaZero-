@@ -3,7 +3,7 @@ import { playerProgress } from './player-progression.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js';
 import { getAuth, onAuthStateChanged, RecaptchaVerifier, signInWithPhoneNumber, signOut } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js';
 import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-functions.js';
-import { getFirestore, collection, doc, addDoc, getDoc, getDocs, setDoc, updateDoc, query, where, orderBy, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js';
+import { getFirestore, doc, getDoc } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js';
 
 const $ = (id) => document.getElementById(id);
 const cleanPhone = (v = '') => String(v).replace(/\D/g, '').slice(-11);
@@ -30,7 +30,6 @@ let resultMatchId = null;
 function toast(msg){const b=$('toast'); if(!b) return; b.textContent=msg; b.classList.remove('hidden'); clearTimeout(toast.timer); toast.timer=setTimeout(()=>b.classList.add('hidden'),3000)}
 function requireDb(){ if(!hasFirebase){showConfigAlert(); toast('Configure o Firebase para usar o modo real.'); return false;} return true; }
 function showConfigAlert(){const el=$('config-alert'); if(el){el.textContent='Firebase ainda não configurado. Preencha js/firebase-config.js para ativar o modo real.'; el.classList.remove('hidden')}}
-function refPath(name){return collection(db,name)}
 function docData(snap){return snap.exists()?{id:snap.id,...snap.data()}:null}
 function nowIso(){return new Date().toISOString()}
 function datePart(date){const[y,m,d]=String(date||'').split('-');return y&&m&&d?`${d}/${m}`:'--'}
@@ -53,8 +52,15 @@ function setSessionArena(id){id?sessionStorage.setItem('arenaZeroArenaId',id):se
 function setTabs(active){document.querySelectorAll('.tab-btn').forEach(btn=>btn.classList.toggle('active',btn.dataset.tab===active));$('tab-arena')?.classList.toggle('hidden',active!=='arena');$('tab-player')?.classList.toggle('hidden',active!=='player')}
 
 async function showScreen(name){document.querySelectorAll('.screen').forEach(s=>s.classList.add('hidden'));$(`screen-${name}`)?.classList.remove('hidden');if(name==='arena-dashboard')await renderDashboard();if(name==='settings')renderSettings();if(name==='create-match')renderCreateMatch();if(name==='ranking')await renderRanking();if(name==='invite'){gotoInviteStep('lobby');await renderInvite()}window.scrollTo({top:0,behavior:'smooth'})}
-async function fetchArena(id){if(!id||!requireDb())return null;return docData(await getDoc(doc(db,'arenas',id)))}
-async function loadArenaSession(){const id=sessionArenaId(); if(id) state.arena=await fetchArena(id); return state.arena}
+async function loadArenaSession(){
+ if(!requireDb())return null;
+ try{
+  const getOwnedArena=httpsCallable(getFunctions(app,'southamerica-east1'),'getOwnedArena');
+  state.arena=(await getOwnedArena({})).data;
+  if(state.arena?.id)setSessionArena(state.arena.id);
+  return state.arena;
+ }catch(error){state.arena=null;setSessionArena(null);return null;}
+}
 async function registerArena(){
  if(!requireDb())return;
  const name=normalizeName($('reg-arena-name')?.value||'');
@@ -199,7 +205,7 @@ async function createMatch(){
   else toast(error?.message||'Não foi possível criar a partida.');
  }
 }
-async function hydrateMatch(snapOrData){const match=snapOrData.id?{...snapOrData}:{id:snapOrData.ref.id,...snapOrData.data()};if(!match.arena&&match.arenaId)match.arena=await fetchArena(match.arenaId);return match}
+async function hydrateMatch(snapOrData){const match=snapOrData.id?{...snapOrData}:{id:snapOrData.ref.id,...snapOrData.data()};if(!match.arena)match.arena={id:match.arenaId||'',name:'Arena',courts:[],sports:[]};return match}
 async function loadArenaMatches(){
  if(!state.arena||!requireDb())return[];
  const list=httpsCallable(getFunctions(app,'southamerica-east1'),'listOwnedArenaMatches');
@@ -208,9 +214,24 @@ async function loadArenaMatches(){
  return state.matches;
 }
 async function renderDashboard(){if(!state.arena)await loadArenaSession();if(!state.arena)return showScreen('login');$('arena-name-display').textContent=state.arena.name||'Arena';$('arena-phone-display').textContent=state.arena.phone?`WhatsApp: ${state.arena.phone}`:'';const matches=await loadArenaMatches();$('metric-open').textContent=matches.filter(m=>m.status!=='finalizada').length;$('metric-courts').textContent=arenaCourts().length;$('metric-sports').textContent=arenaSports().length;const list=$('matches-list');list.innerHTML='';if(!matches.length){list.innerHTML='<div class="chip"><h4>Nenhuma reserva ainda</h4><p>Crie uma partida para gerar o convite do capitão.</p></div>';return}matches.forEach(m=>{const sport=findSport(m),court=findCourt(m);const card=document.createElement('div');card.className='match-card';card.innerHTML=`<h4>${escapeHtml(sport?.name||'Partida')} · ${escapeHtml(formatDate(m.date,m.time))}</h4><p>${escapeHtml(court?.name||'Quadra')} · ${(m.players||[]).length}/${m.required} confirmados · Status: ${escapeHtml(m.status||'aberta')}</p><div class="actions dashboard-actions"><button data-open="${m.token}">Abrir lobby</button><button data-share="${m.id}">WhatsApp</button><button data-result="${m.id}">Resultado</button></div>`;list.appendChild(card)});list.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openMatchFromToken(b.dataset.open));list.querySelectorAll('[data-share]').forEach(b=>b.onclick=()=>{const m=state.matches.find(x=>x.id===b.dataset.share);window.open(whatsAppLink(shareText(m),m.captainPhone),'_blank')});list.querySelectorAll('[data-result]').forEach(b=>b.onclick=()=>openResult(b.dataset.result))}
-async function findMatch(token=''){if(!requireDb())return null;const clean=String(token||'').trim().replace(/^.*partida=/,'').replace(/^.*token=/,'').replace(/^#/,'');const snap=await getDoc(doc(db,'publicMatches',clean));if(snap.exists()){const data=snap.data();return hydrateMatch({id:data.matchId,...data})}const legacy=await getDocs(query(refPath('matches'),where('token','==',clean),limit(1)));if(legacy.empty)return null;return hydrateMatch({id:legacy.docs[0].id,...legacy.docs[0].data()})}
+async function findMatch(token=''){
+ if(!requireDb())return null;
+ const clean=String(token||'').trim().replace(/^.*partida=/,'').replace(/^.*token=/,'').replace(/^#/,'');
+ if(!clean||clean.length>40)return null;
+ const snap=await getDoc(doc(db,'publicMatches',clean));
+ if(!snap.exists())return null;
+ const data=snap.data();
+ return hydrateMatch({id:data.matchId,...data});
+}
 async function openMatchFromToken(tokenInput){const match=await findMatch(tokenInput||$('player-token').value);if(!match)return toast('Convocação não encontrada. Confira o token/link.');currentMatchId=match.id;currentMatch=match;showScreen('invite')}
-async function currentInvite(){if(currentMatch?.token){const snap=await getDoc(doc(db,'publicMatches',currentMatch.token));if(snap.exists()){const data=snap.data();currentMatch=await hydrateMatch({id:data.matchId,...data})}else if(currentMatchId){const legacy=await getDoc(doc(db,'matches',currentMatchId));if(legacy.exists())currentMatch=await hydrateMatch({id:legacy.id,...legacy.data()})}}return currentMatch}
+async function currentInvite(){
+ if(currentMatch?.token){
+  const snap=await getDoc(doc(db,'publicMatches',currentMatch.token));
+  if(snap.exists()){const data=snap.data();currentMatch=await hydrateMatch({id:data.matchId,...data});}
+  else currentMatch=null;
+ }
+ return currentMatch;
+}
 function selectTeam(team){teamChoice=team;['auto','team1','team2'].forEach(t=>$(`choice-${t}`)?.classList.toggle('active',t===team))}
 function gotoInviteStep(step){['lobby','entry','done'].forEach(n=>{$(`invite-step-${n}`)?.classList.toggle('hidden',n!==step);$(`invite-nav-${n}`)?.classList.toggle('on',n===step)});if(step==='lobby')renderInvite();if(step==='entry')renderEntry();if(step==='done')renderConfirmed();window.scrollTo({top:0,behavior:'smooth'})}
 async function renderInvite(){const match=await currentInvite();if(!match)return showScreen('login');const sport=findSport(match),court=findCourt(match),arena=match.arena;const req=startersRequired(sport)||match.required,total=match.required,confirmed=(match.players||[]).length,pct=total?Math.min(Math.round(confirmed/total*100),100):0,ready=confirmed>=req,emoji=sportEmoji(sport?.name);$('invite-chip').textContent=`${sport?.name||'Partida'} · Convocação`;$('invite-emoji').textContent=emoji;$('invite-sport').textContent=sport?.name||'Partida';$('invite-arena').textContent=`${arena?.name||'Arena'} · ${court?.name||'Quadra'}`;$('invite-date').textContent=`${formatDate(match.date,match.time)} · ${sport?.duration||'--'} MIN`;$('hud-date').textContent=datePart(match.date);$('hud-time').textContent=match.time||'--';$('hud-court').textContent=(court?.name||'Quadra').replace(/^Quadra\s*/i,'')||'A';$('hud-duration').textContent=`${sport?.duration||'--'} min`;$('invite-map-label').textContent=`${arena?.name||'Arena'} · Ver no mapa`;$('counter-focal').classList.toggle('green-mode',ready);$('cf-dot').className=ready?'green':'amber';$('invite-status').textContent=ready?(confirmed>=total?'Lobby completo':'Partida formada'):(confirmed?'Partida em formação':'Aguardando jogadores');$('invite-count').textContent=confirmed;$('invite-required').textContent=req;$('invite-lacking').textContent=ready?`${confirmed}/${total} no lobby`:`${Math.max(req-confirmed,0)} vagas para formar a partida`;$('prog-label').textContent=ready?(confirmed>=total?'Lobby completo':'Partida formada · reservas abertas'):`Faltam ${Math.max(req-confirmed,0)} jogador${Math.max(req-confirmed,0)===1?'':'es'}`;$('prog-pct').textContent=`${pct}%`;$('invite-progress').style.width=`${pct}%`;$('prog-goal').style.left=`${total?Math.round(req/total*100):0}%`;$('btn-open-entry').className=`btn-cta ${confirmed>=total?'locked-cta':'active-cta'}`;$('btn-open-entry').innerHTML=confirmed>=total?'🔒 Lobby completo':'⚡ Entrar na partida';renderSlots(match,sport,total,req,Math.max(total-req,0),'mini-slots','team1-slots','team2-slots','reserve-slots','team1-count','team2-count')}
