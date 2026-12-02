@@ -39,6 +39,8 @@ exports.submitMatchResult = onCall({ region: 'southamerica-east1' }, async (requ
     }
 
     const match = matchSnap.data();
+    const publicRef = db.collection('publicMatches').doc(String(match.token || ''));
+    const publicSnap = await transaction.get(publicRef);
     const arenaId = String(match.arenaId || '');
     if (!arenaId) throw new HttpsError('failed-precondition', 'Partida sem arena vinculada.');
     const arenaRef = db.collection('arenas').doc(arenaId);
@@ -149,6 +151,12 @@ exports.submitMatchResult = onCall({ region: 'southamerica-east1' }, async (requ
       submittedBy: request.auth.uid,
     };
     transaction.update(matchRef, {
+      players: resultPlayers,
+      result,
+      status: 'finalizada',
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    if (publicSnap.exists) transaction.update(publicRef, {
       players: resultPlayers,
       result,
       status: 'finalizada',
