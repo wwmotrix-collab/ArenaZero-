@@ -9,6 +9,7 @@ async function ownedArenaFor(uid) {
   const arenas = await db.collection('arenas').where('ownerUid', '==', uid).limit(2).get();
   if (arenas.empty) throw new HttpsError('not-found', 'Nenhuma arena vinculada à conta.');
   if (arenas.size > 1) throw new HttpsError('failed-precondition', 'Conta vinculada a mais de uma arena.');
+  if (arenas.docs[0].data().status === 'suspended') throw new HttpsError('permission-denied', 'Esta arena está suspensa pela administração da plataforma.');
   return arenas.docs[0];
 }
 
