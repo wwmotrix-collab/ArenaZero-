@@ -142,7 +142,11 @@ function subscribeToMatch(token) {
 
 window.addEventListener('arena:player-joined', (event) => {
   const token = tokenFromUrl();
-  if (event.detail) showJoinBanner(event.detail, {}, event.detail.team || '');
+  if (event.detail) {
+    const playerKey = event.detail.playerId || event.detail.phone || event.detail.id;
+    if (playerKey) knownPlayers.add(playerKey);
+    showJoinBanner(event.detail, {}, event.detail.team || '');
+  }
   if (token && db && !stopListening) subscribeToMatch(token);
 });
 window.addEventListener('load', () => {
