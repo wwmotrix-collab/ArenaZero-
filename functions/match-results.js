@@ -61,6 +61,7 @@ exports.submitMatchResult = onCall({ region: 'southamerica-east1' }, async (requ
     if (!arenaSnap.exists || arenaSnap.data().ownerUid !== request.auth.uid) {
       throw new HttpsError('permission-denied', 'Somente a arena responsável pode registrar o resultado.');
     }
+    if (arenaSnap.data().status === 'suspended') throw new HttpsError('permission-denied', 'Esta arena está suspensa e não pode registrar resultados.');
 
     const active = (Array.isArray(match.players) ? match.players : [])
       .filter((p) => p && (p.team === 'team1' || p.team === 'team2'));
