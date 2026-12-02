@@ -35,3 +35,21 @@ firebase deploy --only firestore,hosting
 - `matches`
 - `participations`
 - `players` e `rankings` reservadas para XP/MMR.
+
+
+## Evolução SaaS v2 — branch de desenvolvimento
+
+Esta branch acrescenta:
+- Lobby em tempo real com tema visual por esporte, animação de entrada e provocações esportivas leves entre equipes.
+- Cadastro inicial de espaços/instalações e produtos/serviços por arena.
+- Níveis de player calculados a partir do XP real e progresso exibido no ranking.
+- Console de administração global em `/admin.html`, protegido por custom claim `platform_admin` e Cloud Functions.
+- Documentação da auditoria, arquitetura SaaS, catálogo e ativação do administrador global.
+
+### Documentação
+- `docs/auditoria-saas-v2.md`
+- `docs/seguranca-e-acesso.md`
+- `docs/catalogo-espacos-produtos.md`
+- `docs/ativar-admin-global.md`
+
+**Atenção:** não publicar em produção enquanto `firestore.rules` mantiver permissões abertas. A migração segura do acesso público por token e a autorização multi-tenant ainda são bloqueadores.
