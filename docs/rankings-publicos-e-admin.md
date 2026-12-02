@@ -194,3 +194,16 @@ O painel global agora também possui ação manual **Atualizar rankings público
 - O atleta autentica com SMS, consulta seu perfil vinculado e pode alterar nome público, adesão ao ranking e categoria autodeclarada.
 - A retirada do consentimento define o perfil como privado; o histórico de partidas permanece.
 - Callables `getMyPlayerProfile` e `setPlayerProfileVisibility` operam somente sobre o perfil vinculado ao UID autenticado.
+
+
+## Atualização — console global ampliado
+
+Na branch `feature/battle-lobby-saas-v2`:
+- O ADM global agora tem abas para **Arenas e catálogo**, **Jogadores** e **Partidas**.
+- A lista de arenas mostra quadras, esportes, espaços e produtos/serviços, incluindo preço em centavos convertido para exibição.
+- A lista de jogadores mostra perfil público/privado, XP, MMR, partidas e resultados agregados, sem expor telefone ou UID.
+- A lista de partidas mostra arena, modalidade, quadra, data/hora, estado, lotação e placar, sem expor telefones dos participantes.
+- As listas de jogadores e partidas são paginadas no backend e protegidas pela custom claim `platform_admin`.
+- Suspensão/reativação continua auditada e agora é respeitada pelas callables operacionais da arena.
+
+**Limites da versão:** o console permite consultar o inventário global e moderar arenas, mas ainda não oferece edição manual de perfil/estatísticas de atletas, gestão de pagamentos, faturamento, suporte a disputas ou configuração avançada de temporadas e fórmulas de ranking. Essas ações devem ser adicionadas com trilha de auditoria própria, não por edição direta de documentos.
