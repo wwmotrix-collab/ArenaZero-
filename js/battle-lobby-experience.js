@@ -134,7 +134,7 @@ function subscribeToMatch(token) {
     });
     knownPlayers = currentIds;
     if (newcomer) {
-      const ownTeam = sessionStorage.getItem('arenaZeroPlayerTeam') || '';
+      const ownTeam = sessionStorage.getItem(`arenaZeroPlayerTeam:${token}`) || '';
       showJoinBanner(newcomer, match, ownTeam);
     }
   }, (error) => console.warn('[Arena Zerø battle lobby]', error));
