@@ -6,7 +6,7 @@
   },
   "main": "index.js",
   "scripts": {
-    "lint": "node --check index.js && node --check platform-admin.js && node --check match-results.js && node --check player-identity.js && node --check arena-ownership.js && node --check arena-registration.js"
+    "lint": "node --check index.js && node --check platform-admin.js && node --check match-results.js && node --check player-identity.js && node --check arena-ownership.js && node --check arena-registration.js && node --check join-match.js"
   },
   "dependencies": {
     "firebase-admin": "^13.0.0",
