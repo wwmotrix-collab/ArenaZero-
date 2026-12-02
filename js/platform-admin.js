@@ -9,12 +9,15 @@ const functions = getFunctions(app, 'southamerica-east1');
 const $ = (id) => document.getElementById(id);
 const overviewCall = httpsCallable(functions, 'getPlatformOverview');
 const statusCall = httpsCallable(functions, 'setArenaPlatformStatus');
+const listArenasCall = httpsCallable(functions, 'listPlatformArenas');
+let nextCursor = null;
+let loadingArenas = false;
 
 function setStatus(message) { $('admin-status').textContent = message || ''; }
 function showLoginError(message) { $('login-error').textContent = message || ''; }
-function renderArenas(arenas) {
+function renderArenas(arenas, append = false) {
   const list = $('arenas-list');
-  list.replaceChildren();
+  if (!append) list.replaceChildren();
   if (!arenas.length) { list.textContent = 'Nenhuma arena cadastrada.'; return; }
   arenas.forEach((arena) => {
     const row = document.createElement('div'); row.className = 'admin-arena';
@@ -37,6 +40,17 @@ function renderArenas(arenas) {
     row.append(info, action); list.append(row);
   });
 }
+async function loadArenas(reset = false) {
+  if (loadingArenas) return;
+  loadingArenas = true;
+  try {
+    if (reset) nextCursor = null;
+    const response = await listArenasCall({ pageSize: 25, cursorId: reset ? null : nextCursor });
+    renderArenas(response.data.arenas || [], !reset);
+    nextCursor = response.data.nextCursor || null;
+    $('load-more').classList.toggle('admin-hidden', !nextCursor);
+  } finally { loadingArenas = false; }
+}
 async function loadOverview() {
   setStatus('Carregando dados globais…');
   const response = await overviewCall();
@@ -44,7 +58,7 @@ async function loadOverview() {
   $('total-arenas').textContent = data.totals.arenas;
   $('total-players').textContent = data.totals.players;
   $('total-matches').textContent = data.totals.matches;
-  renderArenas(data.arenas || []);
+  await loadArenas(true);
   setStatus(`Atualizado em ${new Date(data.generatedAt).toLocaleString('pt-BR')}.`);
 }
 async function checkRole(user) {
@@ -70,4 +84,5 @@ $('login').addEventListener('click', async () => {
 });
 $('logout').addEventListener('click', () => signOut(auth));
 $('refresh').addEventListener('click', () => loadOverview().catch((error) => setStatus(error.message)));
+$('load-more').addEventListener('click', () => loadArenas(false).catch((error) => setStatus(error.message)));
 onAuthStateChanged(auth, (user) => { if (user) checkRole(user).catch((error) => setStatus(error.message)); });
