@@ -86,9 +86,10 @@ exports.joinMatchAsPlayer = onCall({ region: 'southamerica-east1' }, async (requ
   const phone = normalizeBrazilPhone(request.auth.token.phone_number);
   const displayName = String(request.data?.displayName || '').trim().replace(/\s+/g, ' ').slice(0, 40);
   const matchId = String(request.data?.matchId || '').trim();
+  const inviteToken = String(request.data?.token || '').trim().toUpperCase();
   const preferredTeam = ['auto', 'team1', 'team2'].includes(request.data?.preferredTeam) ? request.data.preferredTeam : 'auto';
   if (phone.length < 10 || phone.length > 11) throw new HttpsError('failed-precondition', 'Telefone verificado inválido.');
-  if (displayName.length < 2 || !matchId) throw new HttpsError('invalid-argument', 'Informe nome e partida válidos.');
+  if (displayName.length < 2 || !matchId || !/^[A-Z0-9]{10,20}$/.test(inviteToken)) throw new HttpsError('invalid-argument', 'Informe nome e convite válidos.');
 
   const matchRef = db.collection('matches').doc(matchId);
   const indexRef = db.collection('playerPhoneIndex').doc(phoneKey(phone));
@@ -98,7 +99,8 @@ exports.joinMatchAsPlayer = onCall({ region: 'southamerica-east1' }, async (requ
     const [matchSnap, indexSnap] = await Promise.all([tx.get(matchRef), tx.get(indexRef)]);
     if (!matchSnap.exists) throw new HttpsError('not-found', 'Partida não encontrada.');
     const match = matchSnap.data();
-    const publicRef = db.collection('publicMatches').doc(String(match.token || ''));
+    if (String(match.token || '').toUpperCase() !== inviteToken) throw new HttpsError('permission-denied', 'O convite não corresponde a esta partida.');
+    const publicRef = db.collection('publicMatches').doc(inviteToken);
     const publicSnap = await tx.get(publicRef);
     if (match.status === 'finalizada' || match.status === 'cancelada') throw new HttpsError('failed-precondition', 'Esta partida não aceita novas entradas.');
     const players = Array.isArray(match.players) ? match.players.slice() : [];
