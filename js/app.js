@@ -1,7 +1,7 @@
 import { firebaseConfig } from './firebase-config.js';
 import { playerProgress } from './player-progression.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js';
-import { getAuth, RecaptchaVerifier, signInWithPhoneNumber, signOut } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js';
+import { getAuth, onAuthStateChanged, RecaptchaVerifier, signInWithPhoneNumber, signOut } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js';
 import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-functions.js';
 import { getFirestore, collection, doc, addDoc, getDoc, getDocs, setDoc, updateDoc, query, where, orderBy, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js';
 
@@ -67,7 +67,7 @@ async function loginArena(){
 }
 async function confirmArenaCode(){
  if(!arenaConfirmation)return toast('Solicite primeiro o código por SMS.');
- const code=String($('arena-otp')?.value||'').replace(/\\D/g,'');
+ const code=String($('arena-otp')?.value||'').replace(/\D/g,'');
  if(code.length!==6)return toast('Informe o código de 6 dígitos.');
  try{
   const credential=await arenaConfirmation.confirm(code);
@@ -185,6 +185,6 @@ async function saveResult(){
  }
 }
 async function initDeepLink(){if(!requireDb())return false;const hash=decodeURIComponent(location.hash||''),params=new URLSearchParams(location.search),token=params.get('partida')||params.get('token')||(hash.includes('partida=')?hash.split('partida=')[1]:'');if(token){const m=await findMatch(token);if(m){currentMatchId=m.id;currentMatch=m;showScreen('invite');return true}}return false}
-async function init(){if(!hasFirebase){showConfigAlert();showScreen('login');return}document.querySelectorAll('.tab-btn').forEach(btn=>btn.addEventListener('click',()=>setTabs(btn.dataset.tab)));if(auth?.currentUser){try{const getOwnedArena=httpsCallable(getFunctions(app,'southamerica-east1'),'getOwnedArena');state.arena=(await getOwnedArena({})).data}catch{state.arena=null}}if(!(await initDeepLink()))showScreen(state.arena?'arena-dashboard':'login')}
+async function init(){if(!hasFirebase){showConfigAlert();showScreen('login');return}document.querySelectorAll('.tab-btn').forEach(btn=>btn.addEventListener('click',()=>setTabs(btn.dataset.tab)));const restoredUser=await new Promise(resolve=>{let unsubscribe=()=>{};unsubscribe=onAuthStateChanged(auth,user=>{unsubscribe();resolve(user)},()=>resolve(null))});if(restoredUser){try{const getOwnedArena=httpsCallable(getFunctions(app,'southamerica-east1'),'getOwnedArena');state.arena=(await getOwnedArena({})).data}catch{state.arena=null}}if(!(await initDeepLink()))showScreen(state.arena?'arena-dashboard':'login')}
 window.ArenaApp={showScreen,registerArena,loginArena,confirmArenaCode,logout,addCourt,addSport,addSpace,addProduct,showCreateMatch,previewCapacity,createMatch,openMatchFromToken,joinMatch,shareCurrentMatch,gotoInviteStep,checkJoinForm,openMap,selectTeam,showRanking,renderRanking,saveResult};
 init();
