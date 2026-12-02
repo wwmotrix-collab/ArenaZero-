@@ -17,6 +17,9 @@ function phoneKey(phone) {
 function countTeam(players, team) {
   return players.filter((p) => p && p.team === team).length;
 }
+function joinClaimId(matchId, playerId) {
+  return crypto.createHash('sha256').update(matchId + ':' + playerId).digest('hex');
+}
 
 exports.joinMatchAsPlayer = onCall({ region: 'southamerica-east1' }, async (request) => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Confirme seu telefone para entrar na partida.');
@@ -37,9 +40,6 @@ exports.joinMatchAsPlayer = onCall({ region: 'southamerica-east1' }, async (requ
     const match = matchSnap.data();
     if (match.status === 'finalizada' || match.status === 'cancelada') throw new HttpsError('failed-precondition', 'Esta partida não aceita novas entradas.');
     const players = Array.isArray(match.players) ? match.players.slice() : [];
-    if (players.some((p) => normalizeBrazilPhone(p.phone) === phone)) {
-      throw new HttpsError('already-exists', 'Este telefone já confirmou presença.');
-    }
     const capacity = Math.max(1, Number(match.required || 0));
     if (players.length >= capacity) throw new HttpsError('resource-exhausted', 'O lobby está completo.');
 
@@ -76,6 +76,11 @@ exports.joinMatchAsPlayer = onCall({ region: 'southamerica-east1' }, async (requ
     else if (team2Open) team = 'team2';
 
     const playerId = playerRef.id;
+    const joinClaimRef = db.collection('matchJoinClaims').doc(joinClaimId(matchId, playerId));
+    const joinClaimSnap = await tx.get(joinClaimRef);
+    if (joinClaimSnap.exists || players.some((p) => p && p.playerId === playerId)) {
+      throw new HttpsError('already-exists', 'Este jogador já confirmou presença.');
+    }
     const name = player?.name || displayName;
     const xp = Math.max(0, Number(player?.xp || 0));
     const mmr = Math.max(100, Number(player?.mmr || 1000));
@@ -83,7 +88,6 @@ exports.joinMatchAsPlayer = onCall({ region: 'southamerica-east1' }, async (requ
       id: crypto.randomBytes(8).toString('hex').toUpperCase(),
       playerId,
       name,
-      phone,
       role: 'player',
       team,
       xp,
@@ -115,6 +119,7 @@ exports.joinMatchAsPlayer = onCall({ region: 'southamerica-east1' }, async (requ
       if (!indexSnap.exists) tx.create(indexRef, { playerId, migratedFromLegacy: true, createdAt: FieldValue.serverTimestamp() });
       tx.update(playerRef, { lastSeenAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
     }
+    tx.create(joinClaimRef, { matchId, playerId, joinedAt: FieldValue.serverTimestamp() });
     tx.update(matchRef, { players, status: nextStatus, updatedAt: FieldValue.serverTimestamp() });
     return { entry, playerId, team, playerCount: players.length, status: nextStatus };
   });
