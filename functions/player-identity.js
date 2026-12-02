@@ -32,11 +32,13 @@ exports.claimPlayerIdentity = onCall({ region: 'southamerica-east1' }, async (re
   const playerRef = db.collection('players').doc(playerId);
   const identityRef = db.collection('playerIdentities').doc(request.auth.uid);
   const publicRef = db.collection('publicPlayerProfiles').doc(playerId);
+  const claimRef = db.collection('playerIdentityClaims').doc(playerId);
 
   return db.runTransaction(async (tx) => {
-    const [playerSnap, identitySnap] = await Promise.all([
+    const [playerSnap, identitySnap, claimSnap] = await Promise.all([
       tx.get(playerRef),
       tx.get(identityRef),
+      tx.get(claimRef),
     ]);
     if (!playerSnap.exists) throw new HttpsError('not-found', 'Jogador legado não encontrado.');
     if (digits(playerSnap.data().phone) !== verifiedPhone) {
@@ -45,7 +47,11 @@ exports.claimPlayerIdentity = onCall({ region: 'southamerica-east1' }, async (re
     if (identitySnap.exists && identitySnap.data().playerId !== playerId) {
       throw new HttpsError('already-exists', 'Esta conta já está vinculada a outro perfil de jogador.');
     }
+    if (claimSnap.exists && claimSnap.data().uid !== request.auth.uid) {
+      throw new HttpsError('already-exists', 'Este perfil já foi reivindicado por outra conta.');
+    }
 
+    tx.set(claimRef, { uid: request.auth.uid, claimedAt: FieldValue.serverTimestamp() }, { merge: true });
     tx.set(identityRef, {
       playerId,
       verifiedPhone: true,
