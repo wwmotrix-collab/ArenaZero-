@@ -1,0 +1,98 @@
+# Rankings públicos e administração global — especificação v1
+
+## Objetivo
+
+Preparar o Arena Zerø para publicar rankings confiáveis de arenas, modalidades e atletas, sem transformar o painel administrativo na única forma de acesso. A página pública apresenta os rankings; o ADM configura, supervisiona e audita a publicação.
+
+## Experiência pública
+
+Criar uma área pública `/rankings` com quatro entradas:
+
+1. **Arenas** — ranking geral de arenas e filtros por cidade/região e modalidade.
+2. **Esportes** — modalidades ordenadas por atividade, com partidas concluídas, atletas ativos e arenas ativas que oferecem a modalidade.
+3. **Jogadores** — ranking geral de atletas.
+4. **Por esporte** — ranking de atletas filtrado por modalidade.
+
+Para jogadores, oferecer visões Geral, Feminino e Masculino somente quando a pessoa tiver informado voluntariamente a categoria de exibição. O ranking geral permanece disponível independentemente dessa escolha; não inferir gênero por nome, foto ou qualquer outro dado. Prever opção de não exibir perfil/ranking publicamente e respeitar idade, consentimento e regras específicas para menores.
+
+Cada ranking deve oferecer período Geral/Histórico, Temporada, últimos 30 dias e últimos 7 dias, com data da última atualização. Perfis públicos mostram somente nome de exibição, avatar opcional, esporte, nível, XP, posição e estatísticas esportivas autorizadas. Nunca expor telefone, e-mail, UID, dados de pagamento ou localização residencial.
+
+## Critérios e métricas
+
+### Jogadores
+- Separar XP de participação/progressão de habilidade competitiva (MMR). Não usar XP puro como sinônimo de melhor atleta.
+- Ranking competitivo ordenado por rating/MMR específico do esporte, com mínimo configurável de partidas válidas e critério de desempate publicado.
+- Ranking de engajamento separado, por XP, partidas confirmadas/concluídas e presença.
+- Calcular vitórias, derrotas, empates, partidas válidas e taxa de vitória por modalidade.
+- Resultados só contam depois de finalização validada; aplicação idempotente para não duplicar XP/MMR.
+
+### Arenas
+- Não ordenar apenas por quantidade bruta de partidas.
+- Publicar indicadores separados: atividade (partidas concluídas), atletas únicos ativos, crescimento no período e avaliação/reputação verificada quando existir.
+- Não criar nota composta até que pesos, origem dos dados e critérios antifraude estejam definidos e publicados.
+- Exibir quantidade de dados e período para contextualizar cada posição.
+
+### Esportes
+- Ranking de popularidade por partidas concluídas e atletas ativos.
+- Exibir número de arenas que oferecem o esporte e evolução temporal.
+- Não confundir volume de partidas com qualidade/desempenho.
+
+## Administração global (ADM)
+
+Criar seção Rankings no `/admin.html` para o administrador da plataforma:
+- escolher escopo: global, esporte, arena e temporada;
+- configurar períodos, mínimos de partidas, regras de desempate e visibilidade;
+- visualizar prévia pública antes de publicar;
+- suspender uma publicação em caso de contestação ou suspeita de fraude;
+- consultar histórico de alterações, reprocessamentos e auditoria;
+- reprocessar agregações com registro do motivo.
+
+O administrador global configura regras e acompanha todos os tenants. Administradores de arena veem somente seus próprios dados e rankings locais.
+
+## Dados e arquitetura sugeridos
+
+Manter os documentos operacionais atuais como fonte de verdade e gerar agregações derivadas no servidor:
+
+- `rankingSnapshots/{scope_period_sport_gender}`: snapshot publicado, posição, identificador público, métricas, período e `generatedAt`.
+- `playerSportStats/{playerId_sportId}`: partidas válidas, vitórias, empates, derrotas, XP, MMR/rating, última partida e elegibilidade.
+- `arenaStats/{arenaId_period}`: partidas concluídas, atletas únicos, esportes oferecidos, crescimento e métricas de reputação.
+- `sportStats/{sportId_period}`: partidas, atletas ativos, arenas ativas e crescimento.
+- `rankingConfig/{scope}`: regras publicadas, mínimos, períodos, privacidade e versão da fórmula.
+
+As agregações devem ser produzidas por Cloud Functions/rotinas confiáveis, não por gravação livre do navegador. As consultas públicas leem apenas snapshots minimizados e publicados. Não abrir as coleções privadas de jogadores, arenas, pagamentos ou partidas para visitantes.
+
+## Progresso verificado na branch feature/battle-lobby-saas-v2
+
+| Item | Estado atual |
+|---|---|
+| Ranking de jogadores dentro do contexto de arena | Parcial: lista até 50 por XP |
+| Filtro de jogador por esporte | Parcial: usa `statsBySport` quando disponível |
+| XP, níveis e barra de evolução | Implementado na branch; precisa integração/testes reais |
+| MMR e estatísticas por esporte | Campos já exibidos quando existem; fórmula e consolidação não auditadas |
+| Ranking global de jogadores entre arenas | Não implementado |
+| Ranking feminino/masculino com preferência e privacidade | Não implementado |
+| Ranking de arenas | Não implementado |
+| Ranking de esportes | Não implementado |
+| Página pública de rankings | Não implementada |
+| Painel ADM: totais globais e lista paginada de arenas | Implementado na branch |
+| Painel ADM: gestão/configuração/publicação dos rankings | Não implementado |
+| Agregações seguras e snapshots públicos | Não implementado |
+
+## Dependências e bloqueadores
+
+1. Fechar regras Firestore e isolamento multi-arena; a branch ainda contém regras abertas.
+2. Centralizar finalização de partidas e cálculo idempotente de XP/MMR no backend.
+3. Definir identidade global de jogador: o mesmo atleta precisa ser reconhecido entre arenas sem expor identificadores privados.
+4. Definir consentimento, visibilidade pública e política específica para menores.
+5. Criar agregações/snapshots, índices e testes de integridade.
+6. Implementar página pública e seção de configuração no ADM.
+
+## Critérios de aceite
+
+- Um resultado validado altera estatísticas uma única vez.
+- O ranking global e o ranking por esporte concordam com os snapshots de referência.
+- Uma arena não consegue consultar ou alterar dados privados de outra.
+- Visitantes leem somente dados públicos minimizados.
+- Um atleta pode sair do ranking público sem apagar seu histórico privado.
+- Período, regra, elegibilidade e última atualização ficam visíveis.
+- Rankings podem ser pausados e auditados pelo ADM.
