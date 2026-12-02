@@ -64,6 +64,7 @@ exports.createArenaMatch = onCall({ region: 'southamerica-east1' }, async (reque
   if (arenas.size > 1) throw new HttpsError('failed-precondition', 'Conta vinculada a mais de uma arena.');
   const arenaRef = arenas.docs[0].ref;
   const arena = arenas.docs[0].data();
+  if (arena.status === 'suspended') throw new HttpsError('permission-denied', 'Esta arena está suspensa e não pode criar partidas.');
   const sport = (Array.isArray(arena.sports) ? arena.sports : []).find((item) => item.id === sportId);
   const court = (Array.isArray(arena.courts) ? arena.courts : []).find((item) => item.id === courtId);
   if (!sport || !court) throw new HttpsError('failed-precondition', 'Esporte ou quadra não pertence à arena.');
