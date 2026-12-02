@@ -2,8 +2,9 @@ import { firebaseConfig } from './firebase-config.js';
 import { initializeApp, getApps, getApp } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js';
 import { getFirestore, collection, query, where, limit, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js';
 
-const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
-const db = getFirestore(app);
+const hasFirebase = firebaseConfig?.projectId && !String(firebaseConfig.projectId).includes('COLE_');
+const app = hasFirebase ? (getApps().length ? getApp() : initializeApp(firebaseConfig)) : null;
+const db = app ? getFirestore(app) : null;
 const $ = (id) => document.getElementById(id);
 let stopListening = null;
 let knownPlayers = new Set();
@@ -111,7 +112,7 @@ function launchFireworks(root, kind) {
 }
 
 function subscribeToMatch(token) {
-  if (!token) return;
+  if (!db || !token) return;
   stopListening?.();
   firstSnapshot = true;
   knownPlayers = new Set();
@@ -139,8 +140,13 @@ function subscribeToMatch(token) {
   }, (error) => console.warn('[Arena Zerø battle lobby]', error));
 }
 
+window.addEventListener('arena:player-joined', (event) => {
+  const token = tokenFromUrl();
+  if (event.detail) showJoinBanner(event.detail, {}, event.detail.team || '');
+  if (token && db && !stopListening) subscribeToMatch(token);
+});
 window.addEventListener('load', () => {
   const token = tokenFromUrl();
-  if (token) subscribeToMatch(token);
+  if (token && db) subscribeToMatch(token);
 });
 window.addEventListener('beforeunload', () => stopListening?.());
