@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080b12">
+  <title>Rankings | Arena Zerø</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{color-scheme:dark;--bg:#080b12;--panel:#111827;--line:#253247;--text:#f3f7ff;--muted:#9aabc1;--lime:#c8ff39;--cyan:#49d9ff}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0%,#14243b 0,transparent 42%),radial-gradient(ellipse at 100% 20%,#172617 0,transparent 35%),var(--bg);color:var(--text);font-family:Rajdhani,Arial,sans-serif;min-height:100vh}
+    .wrap{max-width:1100px;margin:auto;padding:24px 18px 60px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px}.brand{font:800 20px 'Barlow Condensed';letter-spacing:2px}.brand span{color:var(--lime)}a{color:var(--lime);text-decoration:none}
+    .hero{padding:54px 0 26px}.eyebrow{color:var(--cyan);font-size:12px;letter-spacing:3px;font-weight:700}.hero h1{font:900 clamp(48px,10vw,88px)/.9 'Barlow Condensed';margin:10px 0;text-transform:uppercase}.hero h1 em{font-style:normal;color:var(--lime)}.hero p{color:var(--muted);font-size:18px;margin:14px 0}
+    .status{border:1px solid var(--line);background:#101827cc;border-radius:12px;padding:12px 15px;color:var(--muted);font-size:14px}
+    .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:24px 0 14px}.tab{background:#111827;border:1px solid var(--line);border-radius:9px;color:var(--muted);padding:10px 15px;font:700 15px Rajdhani;cursor:pointer}.tab.active{background:var(--lime);border-color:var(--lime);color:#10150a}
+    .filters{display:flex;align-items:center;gap:12px;margin:12px 0 18px;color:var(--muted)}select{background:#111827;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font:600 15px Rajdhani}
+    .list{display:grid;gap:10px}.row{display:grid;grid-template-columns:54px minmax(0,1fr) auto;gap:14px;align-items:center;border:1px solid var(--line);border-radius:12px;background:linear-gradient(110deg,#121d2c,#0e1521);padding:14px 16px}.rank{font:900 28px 'Barlow Condensed';color:var(--lime);text-align:center}.name{font:700 19px Rajdhani}.meta{color:var(--muted);font-size:14px}.score{font:800 22px 'Barlow Condensed';text-align:right}.score small{display:block;color:var(--muted);font:600 12px Rajdhani}.empty{padding:30px;border:1px dashed var(--line);border-radius:12px;text-align:center;color:var(--muted)}
+    footer{margin-top:36px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:13px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+    @media(max-width:560px){.wrap{padding:18px 13px 40px}.hero{padding-top:38px}.row{grid-template-columns:40px minmax(0,1fr) auto;padding:12px 10px;gap:9px}.rank{font-size:23px}.name{font-size:17px}.score{font-size:19px}}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="top"><a class="brand" href="./index.html">ARENA <span>ZERØ</span></a><a href="./index.html">Voltar ao início ↗</a></header>
+    <section class="hero">
+      <div class="eyebrow">COMPETIÇÃO · COMUNIDADE · EVOLUÇÃO</div>
+      <h1>O jogo não<br>para no <em>apito.</em></h1>
+      <p>Veja quem está subindo no ranking, quais modalidades movimentam a comunidade e quais arenas estão em destaque.</p>
+      <div id="updated" class="status">Carregando classificação…</div>
+    </section>
+    <nav class="tabs" aria-label="Categorias do ranking">
+      <button class="tab active" data-tab="playersByMmr">Atletas · Competitivo</button>
+      <button class="tab" data-tab="playersByXp">Atletas · XP</button>
+      <button class="tab" data-tab="female">Feminino</button>
+      <button class="tab" data-tab="male">Masculino</button>
+      <button class="tab" data-tab="arenasByActivity">Arenas</button>
+      <button class="tab" data-tab="sportsByActivity">Esportes</button>
+    </nav>
+    <div id="sport-filter" class="filters" hidden><label for="sport-select">Modalidade</label><select id="sport-select"></select></div>
+    <section id="ranking-list" class="list"><div class="empty">Buscando os dados publicados…</div></section>
+    <footer><span>Arena Zerø · Ranking atualizado automaticamente.</span><span>Classificações competitivas e atividade são métricas diferentes.</span></footer>
+  </main>
+  <script type="module" src="./js/public-rankings.js"></script>
+</body>
+</html>
