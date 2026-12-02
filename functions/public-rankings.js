@@ -57,10 +57,11 @@ exports.refreshPublicRankings = onSchedule({
   }));
   const players = publicPlayers.filter(Boolean);
   const playersBySport = {};
+  const playersBySportCategory = { female: {}, male: {} };
   for (const player of players) {
     for (const [sportId, stats] of Object.entries(player.statsBySport)) {
       if (!playersBySport[sportId]) playersBySport[sportId] = [];
-      playersBySport[sportId].push({
+      const row = {
         playerId: player.playerId,
         displayName: player.displayName,
         category: player.category,
@@ -70,7 +71,13 @@ exports.refreshPublicRankings = onSchedule({
         wins: stats.wins,
         draws: stats.draws,
         losses: stats.losses,
-      });
+        sportName: null,
+      };
+      playersBySport[sportId].push(row);
+      if (player.category === 'female' || player.category === 'male') {
+        if (!playersBySportCategory[player.category][sportId]) playersBySportCategory[player.category][sportId] = [];
+        playersBySportCategory[player.category][sportId].push(row);
+      }
     }
   }
 
@@ -132,6 +139,11 @@ exports.refreshPublicRankings = onSchedule({
     },
     playersBySport: Object.fromEntries(Object.entries(playersBySport).map(([sportId, items]) => [
       sportId, ranked(items.map((item) => ({ ...item, sportName: sportAgg.get(sportId)?.name || sportId })), 'mmr'),
+    ])),
+    playersBySportCategory: Object.fromEntries(Object.entries(playersBySportCategory).map(([category, bySport]) => [
+      category, Object.fromEntries(Object.entries(bySport).map(([sportId, items]) => [
+        sportId, ranked(items.map((item) => ({ ...item, sportName: sportAgg.get(sportId)?.name || sportId })), 'mmr'),
+      ])),
     ])),
     arenasByActivity: ranked(arenaRows, 'completedMatches'),
     sportsByActivity: ranked(sportRows, 'completedMatches'),
