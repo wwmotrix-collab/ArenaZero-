@@ -25,6 +25,6 @@ export function playerProgress(totalXp = 0) {
     nextLevel: next?.level || current.level,
     nextTitle: next?.title || 'Nível máximo',
     xpToNext: next ? Math.max(0, next.minXp - xp) : 0,
-    progressPercent: Math.round(progressPercent),
+    progressPercent: Math.floor(progressPercent),
   };
 }
