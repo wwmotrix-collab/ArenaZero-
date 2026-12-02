@@ -8,3 +8,4 @@ exports.claimArenaOwnership = require('./arena-ownership').claimArenaOwnership;
 exports.getOwnedArena = require('./arena-ownership').getOwnedArena;
 exports.registerArena = require('./arena-registration').registerArena;
 exports.joinMatchAsPlayer = require('./join-match').joinMatchAsPlayer;
+exports.createArenaMatch = require('./create-match').createArenaMatch;
