@@ -74,9 +74,12 @@ exports.submitMatchResult = onCall({ region: 'southamerica-east1' }, async (requ
     }
 
     const mmrFor = (entry) => safeCount(playerData.get(entry.playerId).statsBySport?.[match.sportId]?.mmr) || 1000;
-    const average = (team) => team.reduce((sum, p) => sum + mmrFor(p), 0) / team.length;
-    const avg1 = average(team1);
-    const avg2 = average(team2);
+    const globalMmrFor = (entry) => safeCount(playerData.get(entry.playerId).mmr) || 1000;
+    const average = (team, getter) => team.reduce((sum, p) => sum + getter(p), 0) / team.length;
+    const avg1 = average(team1, mmrFor);
+    const avg2 = average(team2, mmrFor);
+    const globalAvg1 = average(team1, globalMmrFor);
+    const globalAvg2 = average(team2, globalMmrFor);
     const winner = team1Score === team2Score ? 'draw' : team1Score > team2Score ? 'team1' : 'team2';
     const actualFor = (team) => winner === 'draw' ? 0.5 : winner === team ? 1 : 0;
     const resultPlayers = [];
@@ -96,12 +99,15 @@ exports.submitMatchResult = onCall({ region: 'southamerica-east1' }, async (requ
       const mmrDelta = Math.round(32 * (actual - expectedScore(ownAverage, opponentAverage)));
       const oldSportMmr = safeCount(sportStats.mmr) || 1000;
       const oldGlobalMmr = safeCount(old.mmr) || 1000;
+      const globalOwnAverage = entry.team === 'team1' ? globalAvg1 : globalAvg2;
+      const globalOpponentAverage = entry.team === 'team1' ? globalAvg2 : globalAvg1;
+      const globalMmrDelta = Math.round(32 * (actual - expectedScore(globalOwnAverage, globalOpponentAverage)));
       const wins = safeCount(sportStats.wins) + (won ? 1 : 0);
       const draws = safeCount(sportStats.draws) + (draw ? 1 : 0);
       const losses = safeCount(sportStats.losses) + (!won && !draw ? 1 : 0);
       const patch = {
         xp: safeCount(old.xp) + xpEarned,
-        mmr: Math.max(100, oldGlobalMmr + mmrDelta),
+        mmr: Math.max(100, oldGlobalMmr + globalMmrDelta),
         matches: safeCount(old.matches) + 1,
         wins: safeCount(old.wins) + (won ? 1 : 0),
         draws: safeCount(old.draws) + (draw ? 1 : 0),
@@ -125,6 +131,7 @@ exports.submitMatchResult = onCall({ region: 'southamerica-east1' }, async (requ
         ...entry,
         xpEarned,
         mmrDelta,
+        globalMmrDelta,
         result: draw ? 'draw' : won ? 'win' : 'loss',
         bestPlayer: isBest,
       });
