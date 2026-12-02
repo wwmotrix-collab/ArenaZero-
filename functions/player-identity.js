@@ -6,13 +6,13 @@ if (!getApps().length) initializeApp();
 const db = getFirestore();
 
 function digits(value) {
-  let normalized = String(value || '').replace(/\\D/g, '');
+  let normalized = String(value || '').replace(/\D/g, '');
   if (normalized.startsWith('55') && (normalized.length === 12 || normalized.length === 13)) normalized = normalized.slice(2);
   return normalized;
 }
 
 function cleanDisplayName(value) {
-  return String(value || '').trim().replace(/\\s+/g, ' ').slice(0, 40);
+  return String(value || '').trim().replace(/\s+/g, ' ').slice(0, 40);
 }
 
 exports.claimPlayerIdentity = onCall({ region: 'southamerica-east1' }, async (request) => {
