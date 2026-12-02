@@ -38,6 +38,8 @@ exports.joinMatchAsPlayer = onCall({ region: 'southamerica-east1' }, async (requ
     const [matchSnap, indexSnap] = await Promise.all([tx.get(matchRef), tx.get(indexRef)]);
     if (!matchSnap.exists) throw new HttpsError('not-found', 'Partida não encontrada.');
     const match = matchSnap.data();
+    const publicRef = db.collection('publicMatches').doc(String(match.token || ''));
+    const publicSnap = await tx.get(publicRef);
     if (match.status === 'finalizada' || match.status === 'cancelada') throw new HttpsError('failed-precondition', 'Esta partida não aceita novas entradas.');
     const players = Array.isArray(match.players) ? match.players.slice() : [];
     const capacity = Math.max(1, Number(match.required || 0));
@@ -121,6 +123,7 @@ exports.joinMatchAsPlayer = onCall({ region: 'southamerica-east1' }, async (requ
     }
     tx.create(joinClaimRef, { matchId, playerId, joinedAt: FieldValue.serverTimestamp() });
     tx.update(matchRef, { players, status: nextStatus, updatedAt: FieldValue.serverTimestamp() });
+    if (publicSnap.exists) tx.update(publicRef, { players, status: nextStatus, updatedAt: FieldValue.serverTimestamp() });
     return { entry, playerId, team, playerCount: players.length, status: nextStatus };
   });
 });
