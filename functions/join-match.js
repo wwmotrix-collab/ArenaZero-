@@ -102,6 +102,9 @@ exports.joinMatchAsPlayer = onCall({ region: 'southamerica-east1' }, async (requ
     if (String(match.token || '').toUpperCase() !== inviteToken) throw new HttpsError('permission-denied', 'O convite não corresponde a esta partida.');
     const publicRef = db.collection('publicMatches').doc(inviteToken);
     const publicSnap = await tx.get(publicRef);
+    if (!publicSnap.exists || publicSnap.data().matchId !== matchId || publicSnap.data().projectionVersion !== 2) {
+      throw new HttpsError('failed-precondition', 'Este convite precisa ser atualizado pela arena antes de aceitar jogadores.');
+    }
     if (match.status === 'finalizada' || match.status === 'cancelada') throw new HttpsError('failed-precondition', 'Esta partida não aceita novas entradas.');
     const players = Array.isArray(match.players) ? match.players.slice() : [];
     const capacity = Math.max(1, Number(match.required || 0));
