@@ -17,6 +17,9 @@ let arenaConfirmation = null;
 let registerRecaptcha = null;
 let registerConfirmation = null;
 let pendingArenaRegistration = null;
+let playerRecaptcha = null;
+let playerConfirmation = null;
+let pendingPlayerJoin = null;
 let state = { arena: null, arenas: [], matches: [], players: [] };
 let currentMatchId = null;
 let currentMatch = null;
@@ -183,7 +186,51 @@ async function renderInvite(){const match=await currentInvite();if(!match)return
 function renderSlots(match,sport,total,req,reserveTotal,miniId,t1Id,t2Id,reserveId,t1CountId,t2CountId){const ppt=Number(sport?.playersPerTeam||Math.ceil(req/2)||1),players=match.players||[],t1=players.filter(p=>p.team==='team1'),t2=players.filter(p=>p.team==='team2'),res=players.filter(p=>p.team==='reserve');const mini=$(miniId);if(mini){let h='';for(let i=0;i<ppt;i++)h+=`<i class="ms ${i<t1.length?'t1':'open'}"></i>`;for(let i=0;i<ppt;i++)h+=`<i class="ms ${i<t2.length?'t2':'open'}"></i>`;for(let i=0;i<reserveTotal;i++)h+=`<i class="ms ${i<res.length?'rs':'open'}"></i>`;mini.innerHTML=h}const slot=(p,team,idx)=>p?`<div class="slot-card sc-${team}"><div class="avatar">${initials(p.name)}</div><div><b>${escapeHtml(p.name||'Player')}${p.role==='capitao'?' ⭐':''}</b><span>${p.role==='capitao'?'CAPITÃO · ':''}${playerProgress(p.xp||0).title} · XP ${p.xp||0} · MMR ${Math.round(p.mmr||1000)}</span></div><em>#${idx+1}</em></div>`:`<div class="slot-card empty"><i>+</i><span>Aguardando</span><em>#${idx+1}</em></div>`;if($(t1Id)){let h='';for(let i=0;i<ppt;i++)h+=slot(t1[i],'t1',i);$(t1Id).innerHTML=h}if($(t2Id)){let h='';for(let i=0;i<ppt;i++)h+=slot(t2[i],'t2',i);$(t2Id).innerHTML=h}if($(t1CountId))$(t1CountId).textContent=`${t1.length}/${ppt}`;if($(t2CountId))$(t2CountId).textContent=`${t2.length}/${ppt}`;if($(reserveId)){let h='';if(!reserveTotal)h='<div class="reserve-empty">Sem reservas neste esporte</div>';else for(let i=0;i<reserveTotal;i++)h+=res[i]?`<div class="res-row filled"><b>${i+1}</b><span>${res[i].name}</span><em>Reserva</em></div>`:`<div class="res-row"><b>${i+1}</b><span>Vaga disponível</span></div>`;$(reserveId).innerHTML=h}}
 async function renderEntry(){const match=await currentInvite();if(!match)return;const sport=findSport(match),arena=match.arena,emoji=sportEmoji(sport?.name);$('entry-eye').textContent=`${sport?.name||'Partida'} · ${arena?.name||'Arena'}`;$('entry-emoji').textContent=emoji;$('entry-sport').textContent=sport?.name||'Partida';$('entry-meta').textContent=`${formatDate(match.date,match.time)} · ${arena?.name||'Arena'}`;selectTeam(teamChoice);checkJoinForm()}
 function checkJoinForm(){const ok=($('join-name')?.value.trim().length||0)>=2&&cleanPhone($('join-phone')?.value||'').length>=10;if($('btn-confirm-join'))$('btn-confirm-join').disabled=!ok}
-async function joinMatch(){const match=await currentInvite();if(!match)return toast('Abra uma convocação primeiro.');const sport=findSport(match),name=normalizeName($('join-name').value),phone=cleanPhone($('join-phone').value);if(!name||phone.length<10)return toast('Informe seu nome e WhatsApp.');if((match.players||[]).some(p=>cleanPhone(p.phone)===phone))return toast('Esse WhatsApp já confirmou presença.');if((match.players||[]).length>=match.required)return toast('O lobby já está completo.');const player=await getOrCreatePlayer(name,phone);const team=assignTeam(match,sport,teamChoice);const entry={id:makeToken(),playerId:player.id,name:player.name,phone:player.phone,role:'player',team,xp:player.xp||0,mmr:player.mmr||1000,joinedAt:nowIso(),xpEarned:0,mmrDelta:0};const players=[...(match.players||[]),entry];await updateDoc(doc(db,'matches',match.id),{players,status:players.length>=startersRequired(sport)?'em_andamento':'aberta',updatedAt:nowIso()});lastJoinedPlayer=entry;sessionStorage.setItem(`arenaZeroPlayerTeam:${match.token}`,team);sessionStorage.setItem(`arenaZeroPlayerId:${match.token}`,player.id);window.dispatchEvent(new CustomEvent('arena:player-joined',{detail:entry}));currentMatch={...match,players};$('join-name').value='';$('join-phone').value='';checkJoinForm();toast('Presença confirmada.');gotoInviteStep('done')}
+async function joinMatch(){
+ const match=await currentInvite();
+ if(!match)return toast('Abra uma convocação primeiro.');
+ const name=normalizeName($('join-name')?.value||''),phone=cleanPhone($('join-phone')?.value||'');
+ if(!name||phone.length<10)return toast('Informe seu nome e WhatsApp.');
+ if((match.players||[]).length>=match.required)return toast('O lobby já está completo.');
+ try{
+  auth.languageCode='pt-BR';
+  if(!playerRecaptcha)playerRecaptcha=new RecaptchaVerifier(auth,'player-recaptcha',{size:'normal'});
+  playerConfirmation=await signInWithPhoneNumber(auth,'+55'+phone,playerRecaptcha);
+  pendingPlayerJoin={name,matchId:match.id,phone};
+  $('player-otp-area')?.classList.remove('hidden');
+  toast('Código enviado por SMS. Confirme para validar sua presença.');
+ }catch(error){
+  playerRecaptcha?.clear();playerRecaptcha=null;
+  toast(error?.message||'Não foi possível enviar o SMS.');
+ }
+}
+async function confirmJoinMatch(){
+ if(!playerConfirmation||!pendingPlayerJoin)return toast('Solicite primeiro o código por SMS.');
+ const code=String($('player-otp')?.value||'').replace(/\D/g,'');
+ if(code.length!==6)return toast('Informe o código de 6 dígitos.');
+ try{
+  await playerConfirmation.confirm(code);
+  const join=httpsCallable(getFunctions(app,'southamerica-east1'),'joinMatchAsPlayer');
+  const response=await join({matchId:pendingPlayerJoin.matchId,displayName:pendingPlayerJoin.name,preferredTeam:teamChoice});
+  lastJoinedPlayer=response.data.entry;
+  sessionStorage.setItem(`arenaZeroPlayerTeam:${currentMatch.token}`,response.data.team);
+  sessionStorage.setItem(`arenaZeroPlayerId:${currentMatch.token}`,response.data.playerId);
+  const identity=httpsCallable(getFunctions(app,'southamerica-east1'),'claimPlayerIdentity');
+  await identity({playerId:response.data.playerId,displayName:pendingPlayerJoin.name,publicOptIn:false,category:'unspecified'}).catch(()=>{});
+  playerConfirmation=null;pendingPlayerJoin=null;
+  currentMatch=await currentInvite();
+  $('join-name').value='';$('join-phone').value='';
+  $('player-otp-area')?.classList.add('hidden');
+  checkJoinForm();
+  toast('Presença confirmada. XP e histórico vinculados ao seu perfil.');
+  gotoInviteStep('done');
+ }catch(error){
+  const code=error?.code||'';
+  if(code.includes('already-exists'))toast('Este telefone já está confirmado nesta partida.');
+  else if(code.includes('resource-exhausted'))toast('O lobby já está completo.');
+  else toast(error?.message||'Não foi possível confirmar presença.');
+ }
+}
 async function renderConfirmed(){const match=await currentInvite();if(!match)return;const sport=findSport(match),arena=match.arena,p=lastJoinedPlayer||match.players?.[match.players.length-1],team=p?.team==='team1'?'TIME 1':p?.team==='team2'?'TIME 2':'RESERVA',isReserve=p?.team==='reserve';$('confirmed-tag').textContent=team;$('confirmed-title').textContent=isReserve?'Em espera':'Vaga garantida';$('confirmed-sub').textContent=isReserve?'Você entrou como reserva e sobe se alguém sair.':`Você entrou para o ${team}.`;$('confirmed-event-name').textContent=`${sportEmoji(sport?.name)} ${sport?.name||'Partida'}`;$('confirmed-event-meta').textContent=`${formatDate(match.date,match.time)} · ${arena?.name||'Arena'}`;const pct=Math.min(Math.round((match.players.length/Math.max(match.required,1))*100),100);$('done-progress').style.width=`${pct}%`;$('done-prog-label').textContent=`${match.players.length}/${match.required} confirmados`;$('done-prog-pct').textContent=`${pct}%`;renderSlots(match,sport,match.required,startersRequired(sport),Math.max(match.required-startersRequired(sport),0),'done-mini-slots')}
 function openMap(){const m=currentMatch;if(!m)return;window.open(mapUrl(m.arena,findCourt(m)),'_blank')}
 async function shareCurrentMatch(){const m=await currentInvite();if(!m)return toast('Abra uma convocação primeiro.');const text=shareText(m);if(navigator.share){try{await navigator.share({text});return}catch(_){}}window.open(whatsAppLink(text),'_blank')}
@@ -224,5 +271,5 @@ async function saveResult(){
 }
 async function initDeepLink(){if(!requireDb())return false;const hash=decodeURIComponent(location.hash||''),params=new URLSearchParams(location.search),token=params.get('partida')||params.get('token')||(hash.includes('partida=')?hash.split('partida=')[1]:'');if(token){const m=await findMatch(token);if(m){currentMatchId=m.id;currentMatch=m;showScreen('invite');return true}}return false}
 async function init(){if(!hasFirebase){showConfigAlert();showScreen('login');return}document.querySelectorAll('.tab-btn').forEach(btn=>btn.addEventListener('click',()=>setTabs(btn.dataset.tab)));const restoredUser=await new Promise(resolve=>{let unsubscribe=()=>{};unsubscribe=onAuthStateChanged(auth,user=>{unsubscribe();resolve(user)},()=>resolve(null))});if(restoredUser){try{const getOwnedArena=httpsCallable(getFunctions(app,'southamerica-east1'),'getOwnedArena');state.arena=(await getOwnedArena({})).data}catch{state.arena=null}}if(!(await initDeepLink()))showScreen(state.arena?'arena-dashboard':'login')}
-window.ArenaApp={showScreen,registerArena,confirmArenaRegistration,loginArena,confirmArenaCode,logout,addCourt,addSport,addSpace,addProduct,showCreateMatch,previewCapacity,createMatch,openMatchFromToken,joinMatch,shareCurrentMatch,gotoInviteStep,checkJoinForm,openMap,selectTeam,showRanking,renderRanking,saveResult};
+window.ArenaApp={showScreen,registerArena,confirmArenaRegistration,loginArena,confirmArenaCode,logout,addCourt,addSport,addSpace,addProduct,showCreateMatch,previewCapacity,createMatch,openMatchFromToken,joinMatch,confirmJoinMatch,shareCurrentMatch,gotoInviteStep,checkJoinForm,openMap,selectTeam,showRanking,renderRanking,saveResult};
 init();
