@@ -10,10 +10,14 @@ const $ = (id) => document.getElementById(id);
 const overviewCall = httpsCallable(functions, 'getPlatformOverview');
 const statusCall = httpsCallable(functions, 'setArenaPlatformStatus');
 const listArenasCall = httpsCallable(functions, 'listPlatformArenas');
+const listPlayersCall = httpsCallable(functions, 'listPlatformPlayers');
+const listMatchesCall = httpsCallable(functions, 'listPlatformMatches');
 const rebuildRankingsCall = httpsCallable(functions, 'rebuildPublicRankings');
 const sanitizePublicMatchesCall = httpsCallable(functions, 'sanitizePublicMatchProjections');
 let nextCursor = null;
 let loadingArenas = false;
+let playersCursor = null, matchesCursor = null;
+let loadingPlayers = false, loadingMatches = false;
 
 function setStatus(message) { $('admin-status').textContent = message || ''; }
 function showLoginError(message) { $('login-error').textContent = message || ''; }
@@ -25,7 +29,7 @@ function renderArenas(arenas, append = false) {
     const row = document.createElement('div'); row.className = 'admin-arena';
     const info = document.createElement('div');
     const name = document.createElement('strong'); name.textContent = arena.name;
-    const meta = document.createElement('small'); meta.textContent = [arena.phone, arena.status].filter(Boolean).join(' · ');
+    const meta = document.createElement('small'); meta.textContent = [arena.phone, arena.status, (arena.courts||[]).length + ' quadras', (arena.sports||[]).length + ' esportes', (arena.spaces||[]).length + ' espaços', (arena.products||[]).length + ' produtos/serviços'].filter(Boolean).join(' · ');
     info.append(name, meta);
     const action = document.createElement('button'); action.type = 'button';
     action.textContent = arena.status === 'suspended' ? 'Reativar' : 'Suspender';
@@ -52,6 +56,62 @@ async function loadArenas(reset = false) {
     nextCursor = response.data.nextCursor || null;
     $('load-more').classList.toggle('admin-hidden', !nextCursor);
   } finally { loadingArenas = false; }
+}
+function renderPlayers(players, append = false) {
+  const list = $('players-list');
+  if (!append) list.replaceChildren();
+  if (!players.length && !append) { list.textContent = 'Nenhum jogador cadastrado.'; return; }
+  players.forEach((player) => {
+    const row = document.createElement('div'); row.className = 'admin-row';
+    const info = document.createElement('div');
+    const name = document.createElement('strong'); name.textContent = player.displayName;
+    const meta = document.createElement('small');
+    meta.textContent = (player.visibility === 'public' ? 'Perfil público' : 'Perfil privado') + ' · ' + player.xp + ' XP · MMR ' + player.mmr + ' · ' + player.matches + ' partidas · ' + player.wins + 'V/' + player.draws + 'E/' + player.losses + 'D';
+    info.append(name, meta); row.append(info); list.append(row);
+  });
+}
+async function loadPlayers(reset = false) {
+  if (loadingPlayers) return;
+  loadingPlayers = true;
+  try {
+    if (reset) playersCursor = null;
+    const response = await listPlayersCall({ pageSize: 25, cursorId: reset ? null : playersCursor });
+    renderPlayers(response.data.players || [], !reset);
+    playersCursor = response.data.nextCursor || null;
+    $('load-more-players').classList.toggle('admin-hidden', !playersCursor);
+  } finally { loadingPlayers = false; }
+}
+function renderMatches(matches, append = false) {
+  const list = $('matches-list');
+  if (!append) list.replaceChildren();
+  if (!matches.length && !append) { list.textContent = 'Nenhuma partida cadastrada.'; return; }
+  matches.forEach((match) => {
+    const row = document.createElement('div'); row.className = 'admin-row';
+    const info = document.createElement('div');
+    const name = document.createElement('strong'); name.textContent = match.sportName + ' · ' + match.arenaName;
+    const meta = document.createElement('small');
+    const score = match.result ? ' · ' + match.result.team1Score + ' x ' + match.result.team2Score : '';
+    meta.textContent = match.date + ' ' + match.time + ' · ' + match.courtName + ' · ' + match.playerCount + '/' + match.required + ' atletas · ' + match.status + score;
+    info.append(name, meta); row.append(info); list.append(row);
+  });
+}
+async function loadMatches(reset = false) {
+  if (loadingMatches) return;
+  loadingMatches = true;
+  try {
+    if (reset) matchesCursor = null;
+    const response = await listMatchesCall({ pageSize: 25, cursorId: reset ? null : matchesCursor });
+    renderMatches(response.data.matches || [], !reset);
+    matchesCursor = response.data.nextCursor || null;
+    $('load-more-matches').classList.toggle('admin-hidden', !matchesCursor);
+  } finally { loadingMatches = false; }
+}
+function setAdminView(view) {
+  const valid = ['arenas', 'players', 'matches'].includes(view) ? view : 'arenas';
+  document.querySelectorAll('[data-admin-view]').forEach((button) => button.classList.toggle('active', button.dataset.adminView === valid));
+  ['arenas', 'players', 'matches'].forEach((name) => $('admin-' + name + '-panel').classList.toggle('admin-hidden', name !== valid));
+  if (valid === 'players' && !playersCursor && !$('players-list').children.length) loadPlayers(true).catch((error) => setStatus(error.message));
+  if (valid === 'matches' && !matchesCursor && !$('matches-list').children.length) loadMatches(true).catch((error) => setStatus(error.message));
 }
 async function loadOverview() {
   setStatus('Carregando dados globais…');
@@ -96,6 +156,11 @@ $('rebuild-rankings').addEventListener('click', async () => {
   finally { button.disabled = false; }
 });
 $('load-more').addEventListener('click', () => loadArenas(false).catch((error) => setStatus(error.message)));
+$('refresh-players').addEventListener('click', () => loadPlayers(true).catch((error) => setStatus(error.message)));
+$('load-more-players').addEventListener('click', () => loadPlayers(false).catch((error) => setStatus(error.message)));
+$('refresh-matches').addEventListener('click', () => loadMatches(true).catch((error) => setStatus(error.message)));
+$('load-more-matches').addEventListener('click', () => loadMatches(false).catch((error) => setStatus(error.message)));
+document.querySelectorAll('[data-admin-view]').forEach((button) => button.addEventListener('click', () => setAdminView(button.dataset.adminView)));
 $('sanitize-public-matches').addEventListener('click', async () => {
   const button = $('sanitize-public-matches');
   if (!window.confirm('Sanitizar os convites públicos antigos? Documentos sem partida correspondente serão removidos.')) return;
