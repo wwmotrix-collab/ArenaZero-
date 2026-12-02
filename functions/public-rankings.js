@@ -131,7 +131,7 @@ exports.refreshPublicRankings = onSchedule({
       male: ranked(players.filter((p) => p.category === 'male').map(({ statsBySport, ...item }) => item), 'mmr'),
     },
     playersBySport: Object.fromEntries(Object.entries(playersBySport).map(([sportId, items]) => [
-      sportId, ranked(items, 'mmr'),
+      sportId, ranked(items.map((item) => ({ ...item, sportName: sportAgg.get(sportId)?.name || sportId })), 'mmr'),
     ])),
     arenasByActivity: ranked(arenaRows, 'completedMatches'),
     sportsByActivity: ranked(sportRows, 'completedMatches'),
