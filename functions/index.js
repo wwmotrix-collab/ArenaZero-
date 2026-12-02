@@ -18,3 +18,5 @@ exports.rebuildPublicRankings = require('./public-rankings').rebuildPublicRankin
 exports.getMyPlayerProfile = require('./player-identity').getMyPlayerProfile;
 exports.cancelOwnedMatch = require('./arena-management').cancelOwnedMatch;
 exports.sanitizePublicMatchProjections = require('./public-matches').sanitizePublicMatchProjections;
+exports.listPlatformPlayers = require('./platform-admin').listPlatformPlayers;
+exports.listPlatformMatches = require('./platform-admin').listPlatformMatches;
