@@ -109,3 +109,14 @@ Na branch `feature/battle-lobby-saas-v2`:
 - A escolha de melhor jogador fica restrita aos titulares.
 
 **Ainda não pronto para produção:** não há testes de integração no Emulator Suite; as regras Firestore continuam abertas; o fluxo de criação/entrada de jogadores ainda usa escrita direta do cliente; o mecanismo anti-abuso antigo ainda não foi migrado para o servidor; identidade global e consentimento de perfil público continuam pendentes.
+
+
+## Implementação incremental — identidade e privacidade do atleta
+
+Criado `functions/player-identity.js`:
+- `claimPlayerIdentity`: exige usuário autenticado com telefone verificado pelo Firebase Auth; confere o telefone com o cadastro legado; impede que uma conta reivindique outro cadastro; cria vínculo `playerIdentities/{uid}`.
+- Cria/atualiza `publicPlayerProfiles/{playerId}` com nome de exibição, categoria autodeclarada e consentimento explícito; visibilidade inicia privada se não houver opt-in.
+- `setPlayerProfileVisibility`: permite ao titular alternar perfil público/privado e retirar a categoria da exibição pública.
+- Não copia telefone, e-mail ou UID para o perfil público.
+
+Limites conhecidos: a aplicação atual ainda usa senha de arena armazenada em documento e sessão local, e não oferece Firebase Authentication para jogadores. Portanto as callables são infraestrutura preparada, não fluxo completo utilizável ainda. A migração da autenticação da arena e a experiência de login/verificação do atleta continuam bloqueadores. A categoria é autodeclarada e não deve ser inferida; política de menores e consentimento apropriado precisam ser definidos antes de expor rankings segmentados.
