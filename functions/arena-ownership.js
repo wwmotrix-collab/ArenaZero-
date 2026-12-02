@@ -62,6 +62,7 @@ exports.getOwnedArena = onCall({ region: 'southamerica-east1' }, async (request)
   if (matches.empty) throw new HttpsError('not-found', 'Nenhuma arena vinculada a esta conta.');
   if (matches.size > 1) throw new HttpsError('failed-precondition', 'Conta vinculada a mais de uma arena. Solicite revisão.');
   const data = matches.docs[0].data();
+  if (data.status === 'suspended') throw new HttpsError('permission-denied', 'Esta arena está suspensa pela administração da plataforma.');
   const { password, ...safeArena } = data;
   return { id: matches.docs[0].id, ...safeArena };
 });
