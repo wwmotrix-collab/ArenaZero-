@@ -1,0 +1,15 @@
+{
+  "name": "arena-zero-functions",
+  "private": true,
+  "engines": {
+    "node": "20"
+  },
+  "main": "index.js",
+  "scripts": {
+    "lint": "node --check index.js && node --check platform-admin.js && node --check match-results.js && node --check player-identity.js && node --check arena-ownership.js && node --check arena-registration.js && node --check join-match.js && node --check create-match.js && node --check arena-management.js && node --check arena-ranking.js && node --check public-rankings.js && node --check public-matches.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.0",
+    "firebase-functions": "^6.1.0"
+  }
+}

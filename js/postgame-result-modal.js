@@ -66,7 +66,13 @@ export function showPostgameResultModal({ match, onSubmit } = {}) {
     button.type = 'button';
     button.className = `pgr-player ${player.team === 'team1' ? 'team1' : 'team2'}`;
     button.dataset.playerId = player.playerId;
-    button.innerHTML = `<b>${initials(player.name)}</b><span>${player.name}</span><em>${player.team === 'team1' ? 'T1' : 'T2'}</em>`;
+    const avatar = document.createElement('b');
+    avatar.textContent = initials(player.name);
+    const playerName = document.createElement('span');
+    playerName.textContent = player.name || 'Player';
+    const team = document.createElement('em');
+    team.textContent = player.team === 'team1' ? 'T1' : 'T2';
+    button.append(avatar, playerName, team);
     button.addEventListener('click', () => {
       selectedBestPlayerId = selectedBestPlayerId === player.playerId ? '' : player.playerId;
       playersWrap.querySelectorAll('.pgr-player').forEach((item) => item.classList.toggle('selected', item.dataset.playerId === selectedBestPlayerId));

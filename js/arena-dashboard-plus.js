@@ -1,9 +1,9 @@
 import { firebaseConfig } from './firebase-config.js';
 import { initializeApp, getApps, getApp } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js';
-import { getFirestore, collection, doc, getDoc, getDocs, query, where, updateDoc } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js';
+import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-functions.js';
 
 const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
-const db = getFirestore(app);
+const functions = getFunctions(app, 'southamerica-east1');
 const $ = (id) => document.getElementById(id);
 
 const st = {
@@ -100,14 +100,17 @@ function filteredMatches(range = periodRange()) {
 }
 
 async function loadData() {
-  const arenaId = sessionStorage.getItem('arenaZeroArenaId');
-  if (!arenaId) return false;
-  const arenaSnap = await getDoc(doc(db, 'arenas', arenaId));
-  if (!arenaSnap.exists()) return false;
-  st.arena = { id: arenaSnap.id, ...arenaSnap.data() };
-  const matchesSnap = await getDocs(query(collection(db, 'matches'), where('arenaId', '==', arenaId)));
-  st.matches = matchesSnap.docs.map((item) => ({ id: item.id, ...item.data() }));
-  return true;
+  try {
+    const getOwnedArena = httpsCallable(functions, 'getOwnedArena');
+    const listMatches = httpsCallable(functions, 'listOwnedArenaMatches');
+    const [arenaResponse, matchesResponse] = await Promise.all([getOwnedArena({}), listMatches({})]);
+    st.arena = arenaResponse.data;
+    st.matches = Array.isArray(matchesResponse.data?.matches) ? matchesResponse.data.matches : [];
+    return Boolean(st.arena?.id);
+  } catch (error) {
+    console.warn('[Arena Zerø dashboard]', error);
+    return false;
+  }
 }
 
 function injectStyle() {
@@ -257,7 +260,8 @@ async function cancelMatch(id) {
   if (!match) return;
   const ok = confirm(`Cancelar ${match?.sport?.name || 'partida'} em ${brDate(match.date)} às ${match.time || '--:--'}?`);
   if (!ok) return;
-  await updateDoc(doc(db, 'matches', id), { status: 'cancelada', cancelledAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
+  const cancel = httpsCallable(functions, 'cancelOwnedMatch');
+  await cancel({ matchId: id });
   toast('Partida cancelada.');
   await render();
 }

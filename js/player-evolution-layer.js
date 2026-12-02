@@ -1,3 +1,4 @@
+import { playerProgress } from './player-progression.js';
 export function ensurePlayerEvolutionLayer() {
   let layer = document.getElementById('player-evolution-layer');
   if (layer) return layer;
@@ -71,14 +72,16 @@ export function showPendingXpLayer({ match, onConfirm } = {}) {
   });
 }
 
-export function showXpAppliedLayer({ xpEarned = 0, mmrDelta = 0, badges = [], levelTitle = '', onPrimary } = {}) {
+export function showXpAppliedLayer({ xpEarned = 0, totalXp = null, mmrDelta = 0, badges = [], levelTitle = '', onPrimary } = {}) {
+  const progress = totalXp === null ? null : playerProgress(totalXp);
+  const resolvedTitle = levelTitle || progress?.title || '';
   const mmrText = mmrDelta > 0 ? ` · MMR +${mmrDelta}` : mmrDelta < 0 ? ` · MMR ${mmrDelta}` : '';
   return showPlayerEvolutionLayer({
     kicker: 'EVOLUÇÃO DO PLAYER',
-    title: `+${xpEarned} XP aplicado`,
-    body: `${levelTitle ? `${levelTitle} · ` : ''}Ranking atualizado${mmrText}.`,
+    title: `+${xpEarned} XP aplicado${progress ? ` · Nível ${progress.level}` : ''}`,
+    body: `${resolvedTitle ? `${resolvedTitle} · ` : ''}Ranking atualizado${mmrText}${progress?.xpToNext ? ` · faltam ${progress.xpToNext} XP para ${progress.nextTitle}` : ''}.`,
     progressLabel: 'Caminho até próximo nível',
-    progressPercent: 80,
+    progressPercent: progress?.progressPercent ?? 0,
     badges,
     primaryLabel: 'Ver ranking',
     onPrimary,
