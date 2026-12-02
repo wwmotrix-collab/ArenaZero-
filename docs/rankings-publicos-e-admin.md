@@ -183,3 +183,6 @@ A inspeção estática atual encontrou zero chamadas diretas de `addDoc`, `setDo
 
 
 A página pública também permite filtrar os rankings feminino e masculino por modalidade. A categoria é autodeclarada e não é inferida pelo sistema.
+
+
+O painel global agora também possui ação manual **Atualizar rankings públicos**, protegida pela callable `rebuildPublicRankings`, que exige a custom claim `platform_admin`. A rotina agendada diária continua ativa como atualização automática.
