@@ -1,6 +1,6 @@
 import { firebaseConfig } from './firebase-config.js';
 import { initializeApp, getApps, getApp } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js';
-import { getFirestore, collection, query, where, limit, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js';
+import { getFirestore, doc, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js';
 
 const hasFirebase = firebaseConfig?.projectId && !String(firebaseConfig.projectId).includes('COLE_');
 const app = hasFirebase ? (getApps().length ? getApp() : initializeApp(firebaseConfig)) : null;
@@ -116,10 +116,10 @@ function subscribeToMatch(token) {
   stopListening?.();
   firstSnapshot = true;
   knownPlayers = new Set();
-  const q = query(collection(db, 'matches'), where('token', '==', token), limit(1));
-  stopListening = onSnapshot(q, (snapshot) => {
-    if (snapshot.empty) return;
-    const match = snapshot.docs[0].data();
+  const publicMatchRef = doc(db, 'publicMatches', token);
+  stopListening = onSnapshot(publicMatchRef, (snapshot) => {
+    if (!snapshot.exists()) return;
+    const match = snapshot.data();
     applyTheme(match);
     const players = Array.isArray(match.players) ? match.players : [];
     const currentIds = new Set(players.map((p) => p.playerId || p.phone || p.id).filter(Boolean));
