@@ -137,7 +137,12 @@ function logout(){
  if(auth)signOut(auth).catch(()=>{});
  showScreen('login');
 }
-async function saveArenaPatch(patch){if(!state.arena)return;state.arena={...state.arena,...patch,updatedAt:nowIso()};await updateDoc(doc(db,'arenas',state.arena.id),{...patch,updatedAt:nowIso()})}
+async function saveArenaPatch(patch){
+ if(!state.arena)return;
+ const update=httpsCallable(getFunctions(app,'southamerica-east1'),'updateOwnedArenaConfig');
+ await update({patch});
+ state.arena={...state.arena,...patch,updatedAt:nowIso()};
+}
 function escapeHtml(value=''){return String(value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))}
 function arenaSpaces(arena=state.arena){return Array.isArray(arena?.spaces)?arena.spaces:[]}
 function arenaProducts(arena=state.arena){return Array.isArray(arena?.products)?arena.products:[]}
@@ -171,7 +176,7 @@ async function addSport(){if(!requireDb())return;const name=normalizeName($('spo
 function showCreateMatch(){if(!state.arena)return showScreen('login');if(!arenaCourts().length||!arenaSports().length)return toast('Cadastre pelo menos uma quadra e um esporte antes.');showScreen('create-match')}
 function renderCreateMatch(){if(!state.arena)return showScreen('login');$('match-court').innerHTML=arenaCourts().map(c=>`<option value="${c.id}">${c.name}</option>`).join('');$('match-sport').innerHTML='<option value="">Selecione</option>'+arenaSports().map(s=>`<option value="${s.id}">${s.name}</option>`).join('');previewCapacity()}
 function previewCapacity(){const sport=arenaSports().find(s=>s.id===$('match-sport')?.value);$('capacity-preview').textContent=sport?`${requiredPlayers(sport)} vagas totais: ${sport.playersPerTeam} jogadores/time, ${sport.teams} times e ${sport.reservePercent}% de reservas.`:'Selecione esporte para calcular vagas.'}
-async function getOrCreatePlayer(name,phone){const normalizedPhone=cleanPhone(phone),playerName=normalizeName(name);const snap=await getDocs(query(refPath('players'),where('phone','==',normalizedPhone),limit(1)));if(!snap.empty){const p={id:snap.docs[0].id,...snap.docs[0].data()};if(playerName&&p.name!==playerName)await updateDoc(doc(db,'players',p.id),{name:playerName,updatedAt:nowIso()});return {...p,name:playerName||p.name}}const base={name:playerName,phone:normalizedPhone,xp:0,mmr:1000,matches:0,wins:0,draws:0,losses:0,bestPlayerCount:0,statsBySport:{},createdAt:nowIso(),updatedAt:nowIso()};const ref=await addDoc(refPath('players'),base);return{id:ref.id,...base}}
+
 function assignTeam(match,sport,choice='auto'){const req=startersRequired(sport),ppt=Number(sport?.playersPerTeam||Math.ceil(req/2)||1),players=match.players||[];const c1=players.filter(p=>p.team==='team1').length,c2=players.filter(p=>p.team==='team2').length;if(choice==='team1'&&c1<ppt)return'team1';if(choice==='team2'&&c2<ppt)return'team2';if(choice==='auto'){if(c1<=c2&&c1<ppt)return'team1';if(c2<ppt)return'team2'}return'reserve'}
 async function createMatch(){
  if(!requireDb()||!state.arena)return;
@@ -195,7 +200,13 @@ async function createMatch(){
  }
 }
 async function hydrateMatch(snapOrData){const match=snapOrData.id?{...snapOrData}:{id:snapOrData.ref.id,...snapOrData.data()};if(!match.arena&&match.arenaId)match.arena=await fetchArena(match.arenaId);return match}
-async function loadArenaMatches(){if(!state.arena||!requireDb())return[];const snap=await getDocs(query(refPath('matches'),where('arenaId','==',state.arena.id),orderBy('createdAt','desc')));state.matches=await Promise.all(snap.docs.map(d=>hydrateMatch({id:d.id,...d.data()})));return state.matches}
+async function loadArenaMatches(){
+ if(!state.arena||!requireDb())return[];
+ const list=httpsCallable(getFunctions(app,'southamerica-east1'),'listOwnedArenaMatches');
+ const response=await list({});
+ state.matches=Array.isArray(response.data?.matches)?response.data.matches:[];
+ return state.matches;
+}
 async function renderDashboard(){if(!state.arena)await loadArenaSession();if(!state.arena)return showScreen('login');$('arena-name-display').textContent=state.arena.name||'Arena';$('arena-phone-display').textContent=state.arena.phone?`WhatsApp: ${state.arena.phone}`:'';const matches=await loadArenaMatches();$('metric-open').textContent=matches.filter(m=>m.status!=='finalizada').length;$('metric-courts').textContent=arenaCourts().length;$('metric-sports').textContent=arenaSports().length;const list=$('matches-list');list.innerHTML='';if(!matches.length){list.innerHTML='<div class="chip"><h4>Nenhuma reserva ainda</h4><p>Crie uma partida para gerar o convite do capitão.</p></div>';return}matches.forEach(m=>{const sport=findSport(m),court=findCourt(m);const card=document.createElement('div');card.className='match-card';card.innerHTML=`<h4>${escapeHtml(sport?.name||'Partida')} · ${escapeHtml(formatDate(m.date,m.time))}</h4><p>${escapeHtml(court?.name||'Quadra')} · ${(m.players||[]).length}/${m.required} confirmados · Status: ${escapeHtml(m.status||'aberta')}</p><div class="actions dashboard-actions"><button data-open="${m.token}">Abrir lobby</button><button data-share="${m.id}">WhatsApp</button><button data-result="${m.id}">Resultado</button></div>`;list.appendChild(card)});list.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openMatchFromToken(b.dataset.open));list.querySelectorAll('[data-share]').forEach(b=>b.onclick=()=>{const m=state.matches.find(x=>x.id===b.dataset.share);window.open(whatsAppLink(shareText(m),m.captainPhone),'_blank')});list.querySelectorAll('[data-result]').forEach(b=>b.onclick=()=>openResult(b.dataset.result))}
 async function findMatch(token=''){if(!requireDb())return null;const clean=String(token||'').trim().replace(/^.*partida=/,'').replace(/^.*token=/,'').replace(/^#/,'');let snap=await getDocs(query(refPath('matches'),where('token','==',clean),limit(1)));if(snap.empty){const docSnap=await getDoc(doc(db,'matches',clean));if(docSnap.exists())return hydrateMatch({id:docSnap.id,...docSnap.data()});return null}return hydrateMatch({id:snap.docs[0].id,...snap.docs[0].data()})}
 async function openMatchFromToken(tokenInput){const match=await findMatch(tokenInput||$('player-token').value);if(!match)return toast('Convocação não encontrada. Confira o token/link.');currentMatchId=match.id;currentMatch=match;showScreen('invite')}
