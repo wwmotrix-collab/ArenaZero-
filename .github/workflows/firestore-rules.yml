@@ -6,6 +6,7 @@ on:
       - 'firestore.rules'
       - 'test/**'
       - 'js/**'
+      - 'functions/**'
       - 'firebase.json'
       - 'package.json'
       - '.github/workflows/**'
