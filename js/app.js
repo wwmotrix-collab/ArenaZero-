@@ -266,10 +266,24 @@ async function renderConfirmed(){const match=await currentInvite();if(!match)ret
 function openMap(){const m=currentMatch;if(!m)return;window.open(mapUrl(m.arena,findCourt(m)),'_blank')}
 async function shareCurrentMatch(){const m=await currentInvite();if(!m)return toast('Abra uma convocação primeiro.');const text=shareText(m);if(navigator.share){try{await navigator.share({text});return}catch(_){}}window.open(whatsAppLink(text),'_blank')}
 function showRanking(){showScreen('ranking')}
-async function renderRanking(){if(!requireDb())return;if(!state.arena)await loadArenaSession();const sel=$('ranking-sport');if(sel&&sel.options.length<=1)arenaSports().forEach(s=>sel.insertAdjacentHTML('beforeend',`<option value="${s.id}">${s.name}</option>`));const snap=await getDocs(query(refPath('players'),orderBy('xp','desc'),limit(50)));const filter=sel?.value||'all';let players=snap.docs.map(d=>({id:d.id,...d.data()}));if(filter!=='all')players=players.filter(p=>p.statsBySport?.[filter]?.matches);$('ranking-list').innerHTML=players.length?'':'<div class="chip"><p>Ninguém pontuou ainda.</p></div>';players.forEach((p,i)=>{const st=filter==='all'?p:p.statsBySport?.[filter]||p;const xp=Number(st.xp||p.xp||0),level=playerProgress(xp);$('ranking-list').insertAdjacentHTML('beforeend',`<div class="rank-card"><strong>#${i+1}</strong><div><b>${escapeHtml(p.name||'Player')}</b><span>${level.title} · Nível ${level.level} · XP ${xp} · MMR ${Math.round(st.mmr||p.mmr||1000)} · ${st.matches||p.matches||0} partidas · ${st.wins||p.wins||0}V/${st.draws||p.draws||0}E/${st.losses||p.losses||0}D</span><div class="player-xp-track"><i style="width:${level.progressPercent}%"></i></div><small class="player-xp-next">${level.xpToNext?`${level.xpToNext} XP para ${level.nextTitle}`:'Nível máximo alcançado'}</small></div></div>`)})}
-async function openResult(id){resultMatchId=id;const snap=await getDoc(doc(db,'matches',id));if(!snap.exists())return toast('Partida não encontrada.');currentMatch=await hydrateMatch({id:snap.id,...snap.data()});const sport=findSport(currentMatch),court=findCourt(currentMatch);$('result-match-info').textContent=`${sport?.name||'Partida'} · ${court?.name||'Quadra'} · ${formatDate(currentMatch.date,currentMatch.time)} · ${(currentMatch.players||[]).length}/${currentMatch.required}`;$('result-best-player').innerHTML='<option value="">Sem destaque</option>'+(currentMatch.players||[]).filter(p=>p.team==='team1'||p.team==='team2').map(p=>`<option value="${escapeHtml(p.playerId)}">${escapeHtml(p.name)} · ${escapeHtml(p.team)}</option>`).join('');$('result-preview').innerHTML='';showScreen('result')}
-async function antiAbuseFactor(match){const sportId=match.sportId,date=match.date,ids=(match.players||[]).map(p=>p.playerId);const snap=await getDocs(query(refPath('matches'),where('sportId','==',sportId),where('date','==',date),where('status','==','finalizada')));let repeats=0;snap.docs.forEach(d=>{const other=d.data();const oids=(other.players||[]).map(p=>p.playerId);const overlap=ids.filter(id=>oids.includes(id)).length/Math.max(ids.length,1);if(overlap>=0.7)repeats++});if(repeats>=2)return .2;if(repeats>=1)return .5;return 1}
-function expected(a,b){return 1/(1+Math.pow(10,(b-a)/400))}
+async function renderRanking(){
+ if(!requireDb())return;
+ if(!state.arena)return toast('Entre na conta da arena para consultar o ranking.');
+ const sel=$('ranking-sport');
+ if(sel&&sel.options.length<=1)arenaSports().forEach(s=>sel.insertAdjacentHTML('beforeend',`<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)}</option>`));
+ const filter=sel?.value||'all';
+ try{
+  const getRanking=httpsCallable(getFunctions(app,'southamerica-east1'),'getArenaPlayerRanking');
+  const response=await getRanking({sportId:filter});
+  const players=response.data?.ranking||[];
+  $('ranking-list').innerHTML=players.length?'':'<div class="chip"><p>Ainda não há atletas que optaram por aparecer no ranking.</p></div>';
+  players.forEach((p,i)=>{
+   const xp=Number(p.xp||0),level=playerProgress(xp);
+   $('ranking-list').insertAdjacentHTML('beforeend',`<div class="rank-card"><strong>#${i+1}</strong><div><b>${escapeHtml(p.displayName||'Player')}</b><span>${level.title} · Nível ${level.level} · XP ${xp} · MMR ${Math.round(p.mmr||1000)} · ${p.matches||0} partidas · ${p.wins||0}V/${p.draws||0}E/${p.losses||0}D</span><div class="player-xp-track"><i style="width:${level.progressPercent}%"></i></div><small class="player-xp-next">${level.xpToNext?`${level.xpToNext} XP para ${level.nextTitle}`:'Nível máximo alcançado'}</small></div></div>`);
+  });
+ }catch(error){toast(error?.message||'Não foi possível carregar o ranking.')}
+}
+async function openResult(id){resultMatchId=id;try{const getMatch=httpsCallable(getFunctions(app,'southamerica-east1'),'getOwnedMatch');const response=await getMatch({matchId:id});currentMatch=await hydrateMatch(response.data.match);const sport=findSport(currentMatch),court=findCourt(currentMatch);$('result-match-info').textContent=`${sport?.name||'Partida'} · ${court?.name||'Quadra'} · ${formatDate(currentMatch.date,currentMatch.time)} · ${(currentMatch.players||[]).length}/${currentMatch.required}`;$('result-best-player').innerHTML='<option value="">Sem destaque</option>'+(currentMatch.players||[]).filter(p=>p.team==='team1'||p.team==='team2').map(p=>`<option value="${escapeHtml(p.playerId)}">${escapeHtml(p.name)} · ${escapeHtml(p.team)}</option>`).join('');$('result-preview').innerHTML='';showScreen('result')}catch(error){toast(error?.message||'Partida não encontrada ou sem permissão.')}}
 async function saveResult(){
  if(!requireDb()||!resultMatchId)return;
  const button=document.querySelector('#screen-result button[onclick*="saveResult"]');
