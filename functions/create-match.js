@@ -148,6 +148,7 @@ exports.createArenaMatch = onCall({ region: 'southamerica-east1' }, async (reque
     }
     tx.create(matchRef, newMatch);
     tx.create(publicRef, {
+      projectionVersion: 2,
       matchId: matchRef.id,
       token: matchToken,
       arena: publicArena,
