@@ -439,3 +439,30 @@
     grid-template-columns: 1fr;
   }
 }
+
+
+/* Arena Zerø v2 — tema esportivo e eventos do lobby */
+#screen-invite[data-sport-theme="football"]{--sport-accent:#9dff00}
+#screen-invite[data-sport-theme="basketball"]{--sport-accent:#ff8a32}
+#screen-invite[data-sport-theme="volleyball"]{--sport-accent:#35d9ff}
+#screen-invite[data-sport-theme="tennis"]{--sport-accent:#d6ff35}
+#screen-invite[data-sport-theme="arena"]{--sport-accent:#00d4ff}
+#screen-invite[data-sport-theme] .invite-hero2{position:relative;isolation:isolate}
+#screen-invite[data-sport-theme] .invite-hero2:before{content:"";position:absolute;z-index:-1;inset:-16px -12px 0;border-radius:24px;opacity:.9;pointer-events:none}
+#screen-invite[data-sport-theme="football"] .invite-hero2:before{background:radial-gradient(ellipse at 50% 15%,rgba(157,255,0,.17),transparent 65%),repeating-linear-gradient(90deg,transparent 0 32px,rgba(157,255,0,.035) 33px 34px)}
+#screen-invite[data-sport-theme="basketball"] .invite-hero2:before{background:radial-gradient(ellipse at 50% 15%,rgba(255,138,50,.22),transparent 68%),repeating-linear-gradient(0deg,transparent 0 42px,rgba(255,138,50,.045) 43px 44px)}
+#screen-invite[data-sport-theme="volleyball"] .invite-hero2:before{background:radial-gradient(ellipse at 50% 15%,rgba(53,217,255,.19),transparent 68%),repeating-linear-gradient(90deg,transparent 0 38px,rgba(53,217,255,.04) 39px 40px)}
+#screen-invite[data-sport-theme="tennis"] .invite-hero2:before{background:radial-gradient(ellipse at 50% 15%,rgba(214,255,53,.18),transparent 68%),repeating-linear-gradient(90deg,transparent 0 34px,rgba(214,255,53,.04) 35px 36px)}
+#screen-invite[data-sport-theme] .hero-line{background:linear-gradient(90deg,transparent,var(--sport-accent),transparent);opacity:.45}
+#screen-invite[data-sport-theme] .hero-badge2{border-color:color-mix(in srgb,var(--sport-accent) 35%,transparent)}
+#battle-effects-root{position:fixed;inset:0;z-index:10020;pointer-events:none;overflow:hidden}
+.battle-join-banner{position:absolute;top:12vh;left:50%;width:min(calc(100vw - 28px),430px);padding:16px 18px;display:grid;gap:4px;text-align:center;border:1px solid rgba(255,255,255,.2);border-radius:18px;background:linear-gradient(135deg,rgba(8,14,24,.96),rgba(22,22,35,.96));box-shadow:0 18px 60px rgba(0,0,0,.55),0 0 38px rgba(0,212,255,.12);opacity:0;transform:translate(-50%,-16px) scale(.96);transition:opacity .25s ease,transform .25s ease;backdrop-filter:blur(16px)}
+.battle-join-banner.visible{opacity:1;transform:translate(-50%,0) scale(1)}
+.battle-join-banner strong{font-family:'Barlow Condensed',sans-serif;font-size:1.1rem;letter-spacing:.12em;color:#9dff00}
+.battle-join-banner span{font-family:'Barlow Condensed',sans-serif;font-size:2rem;font-weight:900;color:#fff;text-transform:uppercase}
+.battle-join-banner small{font-size:.95rem;color:rgba(255,255,255,.72)}
+.battle-join-banner.is-opponent{border-color:rgba(255,77,103,.42);box-shadow:0 18px 60px rgba(0,0,0,.55),0 0 38px rgba(255,77,103,.15)}
+.battle-join-banner.is-opponent strong{color:#ff7184}
+.battle-particle{position:absolute;width:7px;height:7px;border-radius:2px;background:var(--particle-color);box-shadow:0 0 12px var(--particle-color);opacity:0;animation:battle-burst 1.25s cubic-bezier(.12,.7,.2,1) var(--particle-delay) forwards}
+@keyframes battle-burst{0%{opacity:0;transform:translate(0,0) scale(.2) rotate(0)}12%{opacity:1}100%{opacity:0;transform:translate(var(--particle-x),var(--particle-y)) scale(0) rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.battle-join-banner,.battle-particle{animation:none!important;transition:none!important}.battle-join-banner{transform:translate(-50%,0)}}
