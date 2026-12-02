@@ -157,3 +157,13 @@ Na branch `feature/battle-lobby-saas-v2`:
 - `submitMatchResult`: sincroniza placar, XP/MMR e projeção pública na mesma transação.
 
 A inspeção estática atual encontrou zero chamadas diretas de `addDoc`, `setDoc` ou `updateDoc` no `js/app.js`. Isso não significa que todas as leituras estejam migradas: o fallback de convites legados e a tela de ranking ainda dependem de leituras diretas. As regras das coleções antigas continuam abertas e precisam ser fechadas após migração e testes.
+
+
+## Rankings e painel — integração adicional
+
+- `getArenaPlayerRanking`: ranking do painel passa a ser calculado no backend e inclui apenas atletas com perfil explicitamente público; usa XP e MMR e permite filtro por esporte.
+- `getOwnedMatch`: consulta de detalhes do resultado verifica que a partida pertence à arena autenticada.
+- A tela de entrada na partida agora oferece adesão opcional ao ranking público e categoria autodeclarada. Sem marcar o consentimento, o perfil fica privado.
+- A tela de ranking não consulta mais diretamente a coleção `players`.
+
+**Ainda não existe a página pública global `/rankings` nem os rankings consolidados de arenas e modalidades.** O ranking atual é a visão de atletas autorizados no painel da arena.
