@@ -42,6 +42,38 @@ function publicCourt(court = {}) {
   return { id: String(court.id || ''), name: String(court.name || 'Quadra').slice(0, 60) };
 }
 
+
+function publicPlayerEntry(entry) {
+  const team = ['team1', 'team2', 'reserve'].includes(entry?.team) ? entry.team : 'reserve';
+  return { id: String(entry?.id || ''), name: String(entry?.name || 'Jogador').trim().slice(0, 40), role: entry?.role === 'capitao' ? 'capitao' : 'player', team, joinedAt: String(entry?.joinedAt || ''), result: ['win', 'loss', 'draw'].includes(entry?.result) ? entry.result : null, bestPlayer: entry?.bestPlayer === true };
+}
+function publicSport(sport = {}) {
+  return { id: String(sport.id || ''), name: String(sport.name || 'Esporte').slice(0, 60), playersPerTeam: Math.max(1, Number(sport.playersPerTeam || 1)), teams: 2, reservePercent: Math.max(0, Math.min(100, Number(sport.reservePercent || 0))), theme: String(sport.theme || '').slice(0, 24), emoji: String(sport.emoji || '').slice(0, 8) };
+}
+function publicCourt(court = {}) { return { id: String(court.id || ''), name: String(court.name || 'Quadra').slice(0, 60) }; }
+function publicProjection(match, players = match.players || []) {
+  return {
+    projectionVersion: 2, matchId: String(match.id || match.matchId || ''), token: String(match.token || ''),
+    arena: { id: String(match.arenaId || match.arena?.id || ''), name: String(match.arena?.name || 'Arena').slice(0, 80) },
+    sportId: String(match.sportId || ''), sport: publicSport(match.sport || {}),
+    courtId: String(match.courtId || ''), court: publicCourt(match.court || {}),
+    date: String(match.date || ''), time: String(match.time || ''),
+    captainName: String(match.captainName || '').slice(0, 40),
+    required: Math.max(1, Number(match.required || 1)),
+    players: players.map(publicPlayerEntry),
+    result: match.result ? {
+      team1Score: Number(match.result.team1Score || 0),
+      team2Score: Number(match.result.team2Score || 0),
+      winner: ['team1', 'team2', 'draw'].includes(match.result.winner) ? match.result.winner : 'draw',
+      bestPlayerName: String(match.result.bestPlayerName || ''),
+      submittedAt: String(match.result.submittedAt || ''),
+    } : null,
+    status: String(match.status || 'aberta'),
+    createdAt: match.createdAt || null,
+    updatedAt: match.updatedAt || null,
+  };
+}
+
 function countTeam(players, team) {
   return players.filter((p) => p && p.team === team).length;
 }
@@ -151,7 +183,7 @@ exports.joinMatchAsPlayer = onCall({ region: 'southamerica-east1' }, async (requ
     }
     tx.create(joinClaimRef, { matchId, playerId, joinedAt: FieldValue.serverTimestamp() });
     tx.update(matchRef, { players, status: nextStatus, updatedAt: FieldValue.serverTimestamp() });
-    if (publicSnap.exists) tx.update(publicRef, { players: players.map(publicPlayerEntry), status: nextStatus, updatedAt: FieldValue.serverTimestamp() });
+    if (publicSnap.exists) tx.set(publicRef, publicProjection({ ...match, id: matchId, status: nextStatus, updatedAt: FieldValue.serverTimestamp() }, players), { merge: false });
     return { entry, playerId, team, playerCount: players.length, status: nextStatus };
   });
 });
