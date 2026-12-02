@@ -11,6 +11,7 @@ const overviewCall = httpsCallable(functions, 'getPlatformOverview');
 const statusCall = httpsCallable(functions, 'setArenaPlatformStatus');
 const listArenasCall = httpsCallable(functions, 'listPlatformArenas');
 const rebuildRankingsCall = httpsCallable(functions, 'rebuildPublicRankings');
+const sanitizePublicMatchesCall = httpsCallable(functions, 'sanitizePublicMatchProjections');
 let nextCursor = null;
 let loadingArenas = false;
 
@@ -95,4 +96,24 @@ $('rebuild-rankings').addEventListener('click', async () => {
   finally { button.disabled = false; }
 });
 $('load-more').addEventListener('click', () => loadArenas(false).catch((error) => setStatus(error.message)));
+$('sanitize-public-matches').addEventListener('click', async () => {
+  const button = $('sanitize-public-matches');
+  if (!window.confirm('Sanitizar os convites públicos antigos? Documentos sem partida correspondente serão removidos.')) return;
+  button.disabled = true;
+  let cursorId = null, scanned = 0, sanitized = 0, deleted = 0;
+  try {
+    do {
+      const response = await sanitizePublicMatchesCall({ pageSize: 50, cursorId });
+      const data = response.data || {};
+      scanned += Number(data.scanned || 0);
+      sanitized += Number(data.sanitized || 0);
+      deleted += Number(data.deleted || 0);
+      cursorId = data.nextCursor || null;
+      setStatus(`Sanitizando convites… ${scanned} verificados, ${sanitized} corrigidos, ${deleted} removidos.`);
+      if (data.complete) break;
+    } while (cursorId);
+    setStatus(`Concluído: ${scanned} convites verificados, ${sanitized} sanitizados e ${deleted} órfãos removidos.`);
+  } catch (error) { setStatus(error.message || 'Falha ao sanitizar convites.'); }
+  finally { button.disabled = false; }
+});
 onAuthStateChanged(auth, (user) => { if (user) checkRole(user).catch((error) => setStatus(error.message)); });
