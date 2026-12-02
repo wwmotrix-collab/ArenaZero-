@@ -25,11 +25,14 @@ function render() {
   if (!snapshot) return;
   let items = [];
   let tab = activeTab;
-  if (tab === 'female' || tab === 'male') items = snapshot.playersByCategory?.[tab] || [];
-  else if (tab === 'sport') items = snapshot.playersBySport?.[sportSelect.value] || [];
+  if (tab === 'female' || tab === 'male') {
+    items = sportSelect.value && sportSelect.value !== 'all'
+      ? (snapshot.playersBySportCategory?.[tab]?.[sportSelect.value] || [])
+      : (snapshot.playersByCategory?.[tab] || []);
+  } else if (tab === 'sport') items = snapshot.playersBySport?.[sportSelect.value] || [];
   else items = snapshot[tab] || [];
 
-  filterWrap.hidden = !(tab === 'sport');
+  filterWrap.hidden = !(tab === 'sport' || tab === 'female' || tab === 'male');
   if (!items.length) {
     list.innerHTML = '<div class="empty">Ainda não há dados suficientes publicados nesta categoria.</div>';
     return;
@@ -66,7 +69,7 @@ async function init() {
     snapshot = snap.data();
     updated.textContent = `Atualizado em ${new Date(snapshot.generatedAt).toLocaleString('pt-BR')} · ${snapshot.playerCount || 0} atletas públicos · ${snapshot.arenaCount || 0} arenas · ${snapshot.sportCount || 0} modalidades`;
     const sports = Object.keys(snapshot.playersBySport || {});
-    sportSelect.innerHTML = sports.map((id) => {
+    sportSelect.innerHTML = '<option value="all">Todas as modalidades</option>' + sports.map((id) => {
       const name = snapshot.playersBySport[id]?.[0]?.sportName || id;
       return `<option value="${esc(id)}">${esc(name)}</option>`;
     }).join('');
