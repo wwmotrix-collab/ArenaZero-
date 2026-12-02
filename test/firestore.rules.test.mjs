@@ -5,7 +5,7 @@ import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebas
 import { collection, doc, getDoc, getDocs, setDoc } from 'firebase/firestore';
 
 const projectId = 'demo-arena-zero-rules';
-const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
+const rules = readFileSync('firestore.rules', 'utf8');
 let env;
 
 before(async () => {
