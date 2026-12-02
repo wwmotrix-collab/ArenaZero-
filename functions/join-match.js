@@ -14,6 +14,34 @@ function normalizeBrazilPhone(value) {
 function phoneKey(phone) {
   return crypto.createHash('sha256').update(phone).digest('hex');
 }
+
+function publicPlayerEntry(entry) {
+  const team = ['team1', 'team2', 'reserve'].includes(entry?.team) ? entry.team : 'reserve';
+  return {
+    id: String(entry?.id || ''),
+    name: String(entry?.name || 'Jogador').trim().slice(0, 40),
+    role: entry?.role === 'capitao' ? 'capitao' : 'player',
+    team,
+    joinedAt: String(entry?.joinedAt || ''),
+    result: ['win', 'loss', 'draw'].includes(entry?.result) ? entry.result : null,
+    bestPlayer: entry?.bestPlayer === true,
+  };
+}
+function publicSport(sport = {}) {
+  return {
+    id: String(sport.id || ''),
+    name: String(sport.name || 'Esporte').slice(0, 60),
+    playersPerTeam: Math.max(1, Number(sport.playersPerTeam || 1)),
+    teams: Math.max(2, Math.min(2, Number(sport.teams || 2))),
+    reservePercent: Math.max(0, Math.min(100, Number(sport.reservePercent || 0))),
+    theme: String(sport.theme || '').slice(0, 24),
+    emoji: String(sport.emoji || '').slice(0, 8),
+  };
+}
+function publicCourt(court = {}) {
+  return { id: String(court.id || ''), name: String(court.name || 'Quadra').slice(0, 60) };
+}
+
 function countTeam(players, team) {
   return players.filter((p) => p && p.team === team).length;
 }
@@ -123,7 +151,7 @@ exports.joinMatchAsPlayer = onCall({ region: 'southamerica-east1' }, async (requ
     }
     tx.create(joinClaimRef, { matchId, playerId, joinedAt: FieldValue.serverTimestamp() });
     tx.update(matchRef, { players, status: nextStatus, updatedAt: FieldValue.serverTimestamp() });
-    if (publicSnap.exists) tx.update(publicRef, { players, status: nextStatus, updatedAt: FieldValue.serverTimestamp() });
+    if (publicSnap.exists) tx.update(publicRef, { players: players.map(publicPlayerEntry), status: nextStatus, updatedAt: FieldValue.serverTimestamp() });
     return { entry, playerId, team, playerCount: players.length, status: nextStatus };
   });
 });
