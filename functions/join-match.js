@@ -1,0 +1,112 @@
+const crypto = require('crypto');
+const { onCall, HttpsError } = require('firebase-functions/v2/https');
+const { initializeApp, getApps } = require('firebase-admin/app');
+const { getFirestore, FieldValue } = require('firebase-admin/firestore');
+
+if (!getApps().length) initializeApp();
+const db = getFirestore();
+
+function normalizeBrazilPhone(value) {
+  let digits = String(value || '').replace(/\D/g, '');
+  if (digits.startsWith('55') && (digits.length === 12 || digits.length === 13)) digits = digits.slice(2);
+  return digits;
+}
+function phoneKey(phone) {
+  return crypto.createHash('sha256').update(phone).digest('hex');
+}
+function countTeam(players, team) {
+  return players.filter((p) => p && p.team === team).length;
+}
+
+exports.joinMatchAsPlayer = onCall({ region: 'southamerica-east1' }, async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Confirme seu telefone para entrar na partida.');
+  const phone = normalizeBrazilPhone(request.auth.token.phone_number);
+  const displayName = String(request.data?.displayName || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+  const matchId = String(request.data?.matchId || '').trim();
+  const preferredTeam = ['auto', 'team1', 'team2'].includes(request.data?.preferredTeam) ? request.data.preferredTeam : 'auto';
+  if (phone.length < 10 || phone.length > 11) throw new HttpsError('failed-precondition', 'Telefone verificado inválido.');
+  if (displayName.length < 2 || !matchId) throw new HttpsError('invalid-argument', 'Informe nome e partida válidos.');
+
+  const matchRef = db.collection('matches').doc(matchId);
+  const indexRef = db.collection('playerPhoneIndex').doc(phoneKey(phone));
+  const newPlayerRef = db.collection('players').doc();
+
+  return db.runTransaction(async (tx) => {
+    const [matchSnap, indexSnap] = await Promise.all([tx.get(matchRef), tx.get(indexRef)]);
+    if (!matchSnap.exists) throw new HttpsError('not-found', 'Partida não encontrada.');
+    const match = matchSnap.data();
+    if (match.status === 'finalizada' || match.status === 'cancelada') throw new HttpsError('failed-precondition', 'Esta partida não aceita novas entradas.');
+    const players = Array.isArray(match.players) ? match.players.slice() : [];
+    if (players.some((p) => normalizeBrazilPhone(p.phone) === phone)) {
+      throw new HttpsError('already-exists', 'Este telefone já confirmou presença.');
+    }
+    const capacity = Math.max(1, Number(match.required || 0));
+    if (players.length >= capacity) throw new HttpsError('resource-exhausted', 'O lobby está completo.');
+
+    let playerRef = newPlayerRef;
+    let player = null;
+    if (indexSnap.exists) {
+      const playerId = String(indexSnap.data().playerId || '');
+      if (!playerId) throw new HttpsError('failed-precondition', 'Índice de jogador inconsistente.');
+      playerRef = db.collection('players').doc(playerId);
+      const playerSnap = await tx.get(playerRef);
+      if (!playerSnap.exists) throw new HttpsError('failed-precondition', 'Perfil de jogador não encontrado.');
+      player = playerSnap.data();
+    }
+
+    const sport = match.sport || {};
+    const playersPerTeam = Math.max(1, Number(sport.playersPerTeam || Math.ceil(capacity / 2)));
+    const team1Count = countTeam(players, 'team1');
+    const team2Count = countTeam(players, 'team2');
+    const team1Open = team1Count < playersPerTeam;
+    const team2Open = team2Count < playersPerTeam;
+    let team = 'reserve';
+    if (preferredTeam === 'team1' && team1Open) team = 'team1';
+    else if (preferredTeam === 'team2' && team2Open) team = 'team2';
+    else if (preferredTeam === 'auto' && team1Open && team2Open) team = team1Count <= team2Count ? 'team1' : 'team2';
+    else if (team1Open) team = 'team1';
+    else if (team2Open) team = 'team2';
+
+    const playerId = playerRef.id;
+    const name = player?.name || displayName;
+    const xp = Math.max(0, Number(player?.xp || 0));
+    const mmr = Math.max(100, Number(player?.mmr || 1000));
+    const entry = {
+      id: crypto.randomBytes(8).toString('hex').toUpperCase(),
+      playerId,
+      name,
+      phone,
+      role: 'player',
+      team,
+      xp,
+      mmr,
+      joinedAt: new Date().toISOString(),
+      xpEarned: 0,
+      mmrDelta: 0,
+    };
+    players.push(entry);
+    const requiredStarters = Math.max(1, playersPerTeam * Math.max(2, Number(sport.teams || 2)));
+    const nextStatus = players.filter((p) => p.team === 'team1' || p.team === 'team2').length >= requiredStarters ? 'em_andamento' : 'aberta';
+
+    if (!player) {
+      tx.create(playerRef, {
+        name: displayName,
+        phone,
+        xp: 0,
+        mmr: 1000,
+        matches: 0,
+        wins: 0,
+        draws: 0,
+        losses: 0,
+        statsBySport: {},
+        createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+      tx.create(indexRef, { playerId, createdAt: FieldValue.serverTimestamp() });
+    } else {
+      tx.update(playerRef, { lastSeenAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+    }
+    tx.update(matchRef, { players, status: nextStatus, updatedAt: FieldValue.serverTimestamp() });
+    return { entry, playerId, team, playerCount: players.length, status: nextStatus };
+  });
+});
