@@ -131,3 +131,17 @@ Criada a callable `claimArenaOwnership` em `functions/arena-ownership.js`:
 - Recusa números duplicados associados a mais de uma arena.
 
 **Ainda falta:** implementar no navegador o fluxo Firebase Phone Auth/SMS e a verificação reCAPTCHA, orientar a recuperação das contas antigas e retirar o login por senha local depois de validar a migração. As arenas existentes ainda não possuem `ownerUid`, portanto `submitMatchResult` só ficará operacional após a reivindicação de titularidade.
+
+
+## Implementação — autenticação e ingresso de jogadores (continuação)
+
+Na branch `feature/battle-lobby-saas-v2`:
+- O login de arena usa Firebase Phone Auth com SMS e reCAPTCHA; a primeira migração exige também a senha legada já cadastrada, sem consultar essa senha pelo navegador.
+- `claimArenaOwnership` normaliza telefone brasileiro, valida o segredo legado na primeira reivindicação e grava `ownerUid`.
+- `getOwnedArena` devolve somente a arena vinculada ao UID autenticado e omite o campo de senha.
+- Novos cadastros usam `registerArena` no backend, com telefone verificado; não gravam senha no documento.
+- A entrada de atletas no lobby usa SMS e a callable `joinMatchAsPlayer`; o backend procura/reutiliza perfis legados pelo telefone verificado, cria um índice privado com hash do telefone e impede duplicidade de entrada.
+- O telefone não é incluído nas novas entradas da escalação pública da partida.
+- A UI aguarda a restauração de sessão do Firebase Auth antes de tentar recuperar a arena.
+
+**Pendências críticas:** ainda há fluxos antigos de criação/edição de partidas, quadras, esportes, jogadores e leitura de dados usando acesso direto do navegador. As regras Firestore continuam abertas para as coleções antigas. Não aplicar regras restritivas em produção até migrar esses fluxos para funções autorizadas e validar o lobby público com projeções públicas. Configurar Firebase Phone Auth, domínio autorizado e política de SMS apenas para regiões necessárias (Brasil), e testar com números fictícios no ambiente de desenvolvimento.
