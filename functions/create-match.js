@@ -145,7 +145,7 @@ exports.createArenaMatch = onCall({ region: 'southamerica-east1' }, async (reque
       arenaPhone: normalizeBrazilPhone(arena.phone),
       createdAt: FieldValue.serverTimestamp(),
     });
-    return { id: matchRef.id, ...newMatch };
+    return { id: matchRef.id, ...newMatch, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
   });
   return { match, captainPhone };
 });
