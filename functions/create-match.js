@@ -48,6 +48,7 @@ exports.createArenaMatch = onCall({ region: 'southamerica-east1' }, async (reque
   const matchRef = db.collection('matches').doc();
   const privateRef = db.collection('matchPrivate').doc(matchRef.id);
   const matchToken = token();
+  const publicRef = db.collection('publicMatches').doc(matchToken);
 
   const match = await db.runTransaction(async (tx) => {
     const indexSnap = await tx.get(playerIndexRef);
@@ -121,6 +122,23 @@ exports.createArenaMatch = onCall({ region: 'southamerica-east1' }, async (reque
       tx.update(playerRef, { lastSeenAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
     }
     tx.create(matchRef, newMatch);
+    tx.create(publicRef, {
+      matchId: matchRef.id,
+      token: matchToken,
+      arena: publicArena,
+      sportId,
+      sport,
+      courtId,
+      court,
+      date,
+      time,
+      captainName,
+      required,
+      status: 'aberta',
+      players: [captain],
+      createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
     tx.create(privateRef, {
       matchId: matchRef.id,
       captainPhone,
