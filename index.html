@@ -50,8 +50,10 @@
       <div class="panel form-panel">
         <label>Nome da arena</label><input id="reg-arena-name" placeholder="Arena São Paulo" />
         <label>WhatsApp</label><input id="reg-arena-phone" type="tel" placeholder="(51) 99999-9999" inputmode="numeric" />
-        <label>Senha</label><input id="reg-arena-password" type="password" placeholder="mínimo 4 caracteres" />
-        <button class="btn primary" onclick="ArenaApp.registerArena()">Criar painel da arena</button>
+        <button class="btn primary" onclick="ArenaApp.registerArena()">Enviar código e cadastrar</button>
+        <div id="register-arena-recaptcha"></div>
+        <div id="register-arena-otp-area" class="hidden"><label>Código recebido por SMS</label><input id="register-arena-otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" /><button class="btn primary" onclick="ArenaApp.confirmArenaRegistration()">Confirmar e criar arena</button></div>
+        <p class="hint">O cadastro é vinculado ao telefone verificado. Não é criada senha armazenada no banco de dados.</p>
       </div>
     </section>
 
