@@ -87,7 +87,10 @@ exports.setPlayerProfileVisibility = onCall({ region: 'southamerica-east1' }, as
   const publicRef = db.collection('publicPlayerProfiles').doc(playerId);
   const snap = await publicRef.get();
   if (!snap.exists) throw new HttpsError('not-found', 'Perfil público não encontrado.');
+  const displayName = cleanDisplayName(request.data?.displayName || snap.data().displayName);
+  if (!displayName) throw new HttpsError('invalid-argument', 'Informe um nome público válido.');
   const update = {
+    displayName,
     visibility: publicOptIn ? 'public' : 'private',
     category: publicOptIn ? category : 'unspecified',
     consentAt: publicOptIn ? FieldValue.serverTimestamp() : null,
@@ -95,4 +98,21 @@ exports.setPlayerProfileVisibility = onCall({ region: 'southamerica-east1' }, as
   };
   await publicRef.update(update);
   return { playerId, visibility: update.visibility };
+});
+
+exports.getMyPlayerProfile = onCall({ region: 'southamerica-east1' }, async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Entre com seu telefone verificado.');
+  const identitySnap = await db.collection('playerIdentities').doc(request.auth.uid).get();
+  if (!identitySnap.exists) return { linked: false };
+  const playerId = identitySnap.data().playerId;
+  const profileSnap = await db.collection('publicPlayerProfiles').doc(playerId).get();
+  if (!profileSnap.exists) return { linked: true, playerId, visibility: 'private', displayName: '' };
+  const profile = profileSnap.data();
+  return {
+    linked: true,
+    playerId,
+    displayName: profile.displayName || '',
+    visibility: profile.visibility || 'private',
+    category: profile.category || 'unspecified',
+  };
 });
