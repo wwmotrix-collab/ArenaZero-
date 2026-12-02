@@ -10,6 +10,7 @@ const $ = (id) => document.getElementById(id);
 const overviewCall = httpsCallable(functions, 'getPlatformOverview');
 const statusCall = httpsCallable(functions, 'setArenaPlatformStatus');
 const listArenasCall = httpsCallable(functions, 'listPlatformArenas');
+const rebuildRankingsCall = httpsCallable(functions, 'rebuildPublicRankings');
 let nextCursor = null;
 let loadingArenas = false;
 
@@ -84,5 +85,14 @@ $('login').addEventListener('click', async () => {
 });
 $('logout').addEventListener('click', () => signOut(auth));
 $('refresh').addEventListener('click', () => loadOverview().catch((error) => setStatus(error.message)));
+$('rebuild-rankings').addEventListener('click', async () => {
+  const button = $('rebuild-rankings'); button.disabled = true; setStatus('Recalculando rankings públicos…');
+  try {
+    const response = await rebuildRankingsCall({});
+    const data = response.data || {};
+    setStatus(`Rankings publicados: ${data.playerCount || 0} atletas, ${data.arenaCount || 0} arenas e ${data.sportCount || 0} modalidades. Atualizado em ${new Date(data.generatedAt).toLocaleString('pt-BR')}.`);
+  } catch (error) { setStatus(error.message || 'Não foi possível atualizar os rankings.'); }
+  finally { button.disabled = false; }
+});
 $('load-more').addEventListener('click', () => loadArenas(false).catch((error) => setStatus(error.message)));
 onAuthStateChanged(auth, (user) => { if (user) checkRole(user).catch((error) => setStatus(error.message)); });
