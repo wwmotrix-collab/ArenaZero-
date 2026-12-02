@@ -1,6 +1,7 @@
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { initializeApp, getApps } = require('firebase-admin/app');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
+const crypto = require('crypto');
 
 if (!getApps().length) initializeApp();
 const db = getFirestore();
@@ -25,8 +26,9 @@ exports.claimArenaOwnership = onCall({ region: 'southamerica-east1' }, async (re
   if (matches.size > 1) throw new HttpsError('failed-precondition', 'Telefone associado a mais de uma arena. Solicite revisão.');
 
   const arenaRef = matches.docs[0].ref;
+  const phoneIndexRef = db.collection('arenaPhoneIndex').doc(crypto.createHash('sha256').update(verifiedPhone).digest('hex'));
   return db.runTransaction(async (tx) => {
-    const arenaSnap = await tx.get(arenaRef);
+    const [arenaSnap, phoneIndexSnap] = await Promise.all([tx.get(arenaRef), tx.get(phoneIndexRef)]);
     if (!arenaSnap.exists || normalizeBrazilPhone(arenaSnap.data().phone) !== verifiedPhone) {
       throw new HttpsError('permission-denied', 'O telefone não corresponde à arena.');
     }
@@ -34,12 +36,16 @@ exports.claimArenaOwnership = onCall({ region: 'southamerica-east1' }, async (re
     if (arena.ownerUid && arena.ownerUid !== request.auth.uid) {
       throw new HttpsError('already-exists', 'Esta arena já está vinculada a outra conta.');
     }
+    if (phoneIndexSnap.exists && phoneIndexSnap.data().arenaId !== arenaRef.id) {
+      throw new HttpsError('already-exists', 'Este telefone já está vinculado a outra arena. Solicite revisão.');
+    }
     if (!arena.ownerUid) {
       const legacyPassword = String(request.data?.legacyPassword || '');
       if (!legacyPassword || legacyPassword !== String(arena.password || '')) {
         throw new HttpsError('permission-denied', 'Confirme também a senha antiga da arena para migrar o acesso.');
       }
     }
+    if (!phoneIndexSnap.exists) tx.create(phoneIndexRef, { arenaId: arenaRef.id, migratedFromLegacy: true, createdAt: FieldValue.serverTimestamp() });
     tx.update(arenaRef, {
       ownerUid: request.auth.uid,
       ownerClaimedAt: arena.ownerUid ? (arena.ownerClaimedAt || FieldValue.serverTimestamp()) : FieldValue.serverTimestamp(),
