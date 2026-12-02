@@ -13,11 +13,13 @@ before(async () => {
   await env.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
     await setDoc(doc(db, 'publicMatches', 'INVITE-TEST-123'), {
+      projectionVersion: 2,
       matchId: 'match-private-1',
       token: 'INVITE-TEST-123',
       arena: { id: 'arena-1', name: 'Arena Teste' },
       players: [{ name: 'Atleta Teste', team: 'team1' }],
     });
+    await setDoc(doc(db, 'publicMatches', 'LEGACY-UNSANITIZED'), { matchId: 'match-private-1', phone: '51999999999' });
     await setDoc(doc(db, 'publicRankings', 'current'), {
       schemaVersion: 1,
       playersByMmr: [],
@@ -36,6 +38,7 @@ test('convite público permite somente leitura direta por token', async () => {
   const db = env.unauthenticatedContext().firestore();
   await assertSucceeds(getDoc(doc(db, 'publicMatches', 'INVITE-TEST-123')));
   await assertFails(setDoc(doc(db, 'publicMatches', 'INVITE-TEST-123'), { injected: true }));
+  await assertFails(getDoc(doc(db, 'publicMatches', 'LEGACY-UNSANITIZED')));
   await assertFails(getDocs(collection(db, 'publicMatches')));
 });
 
