@@ -263,7 +263,7 @@ async function confirmJoinMatch(){
  try{
   await playerConfirmation.confirm(code);
   const join=httpsCallable(getFunctions(app,'southamerica-east1'),'joinMatchAsPlayer');
-  const response=await join({matchId:pendingPlayerJoin.matchId,displayName:pendingPlayerJoin.name,preferredTeam:teamChoice});
+  const response=await join({matchId:pendingPlayerJoin.matchId,token:currentMatch?.token,displayName:pendingPlayerJoin.name,preferredTeam:teamChoice});
   lastJoinedPlayer=response.data.entry;
   sessionStorage.setItem(`arenaZeroPlayerTeam:${currentMatch.token}`,response.data.team);
   sessionStorage.setItem(`arenaZeroPlayerId:${currentMatch.token}`,response.data.playerId);
