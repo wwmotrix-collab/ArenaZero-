@@ -39,6 +39,10 @@ Antes de liberar a página pública após deploy, o administrador deve executar 
 - A chave `processedMatchResults/{matchId}` impede aplicação duplicada.
 - Atualização de jogadores, partida, projeção pública e registro de processamento ocorre na mesma transação.
 
+### Administração e suspensão
+- A suspensão aplicada pelo administrador global agora é respeitada no backend: arena suspensa não consegue abrir a sessão, criar partidas, alterar configuração, consultar a agenda, cancelar partidas, lançar resultados ou consultar ranking interno.
+- A reativação continua exclusiva ao administrador global e gera evento na trilha de auditoria.
+
 ### Testes
 - `test/firestore.rules.test.mjs` cobre convite sanitizado, convite legado, snapshot público e negação de coleções privadas.
 - GitHub Actions executa a suíte com Firestore Emulator.
@@ -48,7 +52,7 @@ Antes de liberar a página pública após deploy, o administrador deve executar 
 1. Aguardar a execução verde do workflow após as últimas alterações.
 2. Executar a migração de convites antigos no projeto Firebase de staging e conferir amostras dos documentos antes de produção.
 3. Auditar cada callable que usa Admin SDK; o Admin SDK ignora Security Rules e depende da autorização implementada em cada função.
-4. Ativar Firebase App Check após registrar e testar o provedor web na aplicação; não ativar enforcement sem o cliente obter tokens válidos.
+4. Registrar e testar Firebase App Check no cliente web; depois ativar enforcement nas callables sensíveis. Não ativar enforcement sem o cliente obter tokens válidos.
 5. Configurar alertas de orçamento, monitoramento, limites de instâncias e quotas de SMS.
 6. Testar Phone Auth, fluxo de recuperação de arena, ingresso concorrente, cancelamento, XP/MMR e ranking em staging.
 7. Configurar Storage Rules privadas se anexos/arquivos forem habilitados; não há `storage.rules` configurado nesta branch.
