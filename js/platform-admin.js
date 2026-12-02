@@ -31,6 +31,17 @@ function renderArenas(arenas, append = false) {
     const name = document.createElement('strong'); name.textContent = arena.name;
     const meta = document.createElement('small'); meta.textContent = [arena.phone, arena.status, (arena.courts||[]).length + ' quadras', (arena.sports||[]).length + ' esportes', (arena.spaces||[]).length + ' espaços', (arena.products||[]).length + ' produtos/serviços'].filter(Boolean).join(' · ');
     info.append(name, meta);
+    const catalog = document.createElement('details');
+    const summary = document.createElement('summary'); summary.textContent = 'Ver catálogo';
+    const catalogInfo = document.createElement('small');
+    const lines = [
+      'Quadras: ' + (arena.courts || []).map((item) => item.name).join(', '),
+      'Esportes: ' + (arena.sports || []).map((item) => item.name).join(', '),
+      'Espaços: ' + (arena.spaces || []).map((item) => item.name + ' (' + item.type + ', capacidade ' + (item.capacity || '—') + ', ' + (item.active ? 'ativo' : 'inativo') + ')').join('; '),
+      'Produtos/serviços: ' + (arena.products || []).map((item) => item.name + ' (' + item.category + ', R$ ' + (Number(item.priceCents || 0) / 100).toFixed(2).replace('.', ',') + ', ' + (item.active ? 'ativo' : 'inativo') + ')').join('; ')
+    ];
+    catalogInfo.textContent = lines.join(' | ');
+    catalog.append(summary, catalogInfo);
     const action = document.createElement('button'); action.type = 'button';
     action.textContent = arena.status === 'suspended' ? 'Reativar' : 'Suspender';
     action.addEventListener('click', async () => {
@@ -43,7 +54,7 @@ function renderArenas(arenas, append = false) {
         await loadOverview();
       } catch (error) { setStatus(error.message || 'Não foi possível atualizar a arena.'); }
     });
-    row.append(info, action); list.append(row);
+    row.append(info, catalog, action); list.append(row);
   });
 }
 async function loadArenas(reset = false) {
