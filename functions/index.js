@@ -9,3 +9,5 @@ exports.getOwnedArena = require('./arena-ownership').getOwnedArena;
 exports.registerArena = require('./arena-registration').registerArena;
 exports.joinMatchAsPlayer = require('./join-match').joinMatchAsPlayer;
 exports.createArenaMatch = require('./create-match').createArenaMatch;
+exports.updateOwnedArenaConfig = require('./arena-management').updateOwnedArenaConfig;
+exports.listOwnedArenaMatches = require('./arena-management').listOwnedArenaMatches;
