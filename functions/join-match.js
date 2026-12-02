@@ -45,13 +45,21 @@ exports.joinMatchAsPlayer = onCall({ region: 'southamerica-east1' }, async (requ
 
     let playerRef = newPlayerRef;
     let player = null;
+    let playerSnap = null;
     if (indexSnap.exists) {
       const playerId = String(indexSnap.data().playerId || '');
       if (!playerId) throw new HttpsError('failed-precondition', 'Índice de jogador inconsistente.');
       playerRef = db.collection('players').doc(playerId);
-      const playerSnap = await tx.get(playerRef);
+      playerSnap = await tx.get(playerRef);
       if (!playerSnap.exists) throw new HttpsError('failed-precondition', 'Perfil de jogador não encontrado.');
       player = playerSnap.data();
+    } else {
+      const legacyPlayers = await tx.get(db.collection('players').where('phone', '==', phone).limit(1));
+      if (!legacyPlayers.empty) {
+        playerSnap = legacyPlayers.docs[0];
+        playerRef = playerSnap.ref;
+        player = playerSnap.data();
+      }
     }
 
     const sport = match.sport || {};
@@ -104,6 +112,7 @@ exports.joinMatchAsPlayer = onCall({ region: 'southamerica-east1' }, async (requ
       });
       tx.create(indexRef, { playerId, createdAt: FieldValue.serverTimestamp() });
     } else {
+      if (!indexSnap.exists) tx.create(indexRef, { playerId, migratedFromLegacy: true, createdAt: FieldValue.serverTimestamp() });
       tx.update(playerRef, { lastSeenAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
     }
     tx.update(matchRef, { players, status: nextStatus, updatedAt: FieldValue.serverTimestamp() });
