@@ -52,4 +52,4 @@ Esta branch acrescenta:
 - `docs/catalogo-espacos-produtos.md`
 - `docs/ativar-admin-global.md`
 
-**Atenção:** não publicar em produção enquanto `firestore.rules` mantiver permissões abertas. A migração segura do acesso público por token e a autorização multi-tenant ainda são bloqueadores.
+**Atenção:** esta branch substitui as regras abertas por negação padrão e projeções públicas minimizadas. Isso ainda não significa que o SaaS esteja pronto para produção: as Cloud Functions precisam ser implantadas e testadas em um projeto Firebase de staging, os convites legados precisam ser sanitizados e os fluxos de autenticação, isolamento entre arenas e resultados precisam passar por testes funcionais reais. Não faça deploy em produção nesta etapa.
