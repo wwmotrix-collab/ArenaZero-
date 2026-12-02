@@ -99,3 +99,75 @@ exports.listPlatformArenas = onCall({ region: 'southamerica-east1' }, async (req
     nextCursor: snapshot.size === pageSize ? snapshot.docs[snapshot.docs.length - 1].id : null,
   };
 });
+
+
+exports.listPlatformPlayers = onCall({ region: 'southamerica-east1' }, async (request) => {
+  requirePlatformAdmin(request);
+  const pageSize = Math.min(50, Math.max(1, Number(request.data?.pageSize) || 25));
+  let query = db.collection('players').orderBy('createdAt', 'desc').limit(pageSize);
+  const cursorId = String(request.data?.cursorId || '').trim();
+  if (cursorId) {
+    const cursor = await db.collection('players').doc(cursorId).get();
+    if (cursor.exists) query = query.startAfter(cursor);
+  }
+  const snapshot = await query.get();
+  const players = await Promise.all(snapshot.docs.map(async (playerDoc) => {
+    const player = playerDoc.data();
+    const profileSnap = await db.collection('publicPlayerProfiles').doc(playerDoc.id).get();
+    const profile = profileSnap.exists ? profileSnap.data() : {};
+    return {
+      id: playerDoc.id,
+      displayName: String(profile.displayName || player.name || 'Jogador').slice(0, 40),
+      visibility: String(profile.visibility || 'private'),
+      category: String(profile.category || 'unspecified'),
+      xp: Math.max(0, Number(player.xp || 0)),
+      mmr: Math.max(100, Number(player.mmr || 1000)),
+      matches: Math.max(0, Number(player.matches || 0)),
+      wins: Math.max(0, Number(player.wins || 0)),
+      draws: Math.max(0, Number(player.draws || 0)),
+      losses: Math.max(0, Number(player.losses || 0)),
+      createdAt: player.createdAt || null,
+    };
+  }));
+  return {
+    players,
+    nextCursor: snapshot.size === pageSize ? snapshot.docs[snapshot.docs.length - 1].id : null,
+  };
+});
+
+exports.listPlatformMatches = onCall({ region: 'southamerica-east1' }, async (request) => {
+  requirePlatformAdmin(request);
+  const pageSize = Math.min(50, Math.max(1, Number(request.data?.pageSize) || 25));
+  let query = db.collection('matches').orderBy('createdAt', 'desc').limit(pageSize);
+  const cursorId = String(request.data?.cursorId || '').trim();
+  if (cursorId) {
+    const cursor = await db.collection('matches').doc(cursorId).get();
+    if (cursor.exists) query = query.startAfter(cursor);
+  }
+  const snapshot = await query.get();
+  const matches = await Promise.all(snapshot.docs.map(async (matchDoc) => {
+    const match = matchDoc.data();
+    const arenaSnap = match.arenaId ? await db.collection('arenas').doc(match.arenaId).get() : null;
+    return {
+      id: matchDoc.id,
+      arenaId: String(match.arenaId || ''),
+      arenaName: String(arenaSnap?.exists ? arenaSnap.data().name || 'Arena' : match.arena?.name || 'Arena').slice(0, 80),
+      sportName: String(match.sport?.name || match.sportId || 'Esporte').slice(0, 60),
+      courtName: String(match.court?.name || match.courtId || 'Quadra').slice(0, 60),
+      date: String(match.date || ''),
+      time: String(match.time || ''),
+      status: String(match.status || 'aberta'),
+      playerCount: Array.isArray(match.players) ? match.players.length : 0,
+      required: Math.max(0, Number(match.required || 0)),
+      result: match.result ? {
+        team1Score: Number(match.result.team1Score || 0),
+        team2Score: Number(match.result.team2Score || 0),
+      } : null,
+      createdAt: match.createdAt || null,
+    };
+  }));
+  return {
+    matches,
+    nextCursor: snapshot.size === pageSize ? snapshot.docs[snapshot.docs.length - 1].id : null,
+  };
+});
