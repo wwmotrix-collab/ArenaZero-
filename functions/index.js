@@ -11,3 +11,5 @@ exports.joinMatchAsPlayer = require('./join-match').joinMatchAsPlayer;
 exports.createArenaMatch = require('./create-match').createArenaMatch;
 exports.updateOwnedArenaConfig = require('./arena-management').updateOwnedArenaConfig;
 exports.listOwnedArenaMatches = require('./arena-management').listOwnedArenaMatches;
+exports.getOwnedMatch = require('./arena-ranking').getOwnedMatch;
+exports.getArenaPlayerRanking = require('./arena-ranking').getArenaPlayerRanking;
