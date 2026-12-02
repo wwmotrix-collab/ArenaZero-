@@ -6,7 +6,9 @@ if (!getApps().length) initializeApp();
 const db = getFirestore();
 
 function digits(value) {
-  return String(value || '').replace(/\\D/g, '');
+  let normalized = String(value || '').replace(/\\D/g, '');
+  if (normalized.startsWith('55') && (normalized.length === 12 || normalized.length === 13)) normalized = normalized.slice(2);
+  return normalized;
 }
 
 function cleanDisplayName(value) {
