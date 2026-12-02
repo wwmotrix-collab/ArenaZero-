@@ -1,6 +1,7 @@
 import { firebaseConfig } from './firebase-config.js';
 import { playerProgress } from './player-progression.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js';
+import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-functions.js';
 import { getFirestore, collection, doc, addDoc, getDoc, getDocs, setDoc, updateDoc, query, where, orderBy, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js';
 
 const $ = (id) => document.getElementById(id);
@@ -105,7 +106,36 @@ async function renderRanking(){if(!requireDb())return;if(!state.arena)await load
 async function openResult(id){resultMatchId=id;const snap=await getDoc(doc(db,'matches',id));if(!snap.exists())return toast('Partida não encontrada.');currentMatch=await hydrateMatch({id:snap.id,...snap.data()});const sport=findSport(currentMatch),court=findCourt(currentMatch);$('result-match-info').textContent=`${sport?.name||'Partida'} · ${court?.name||'Quadra'} · ${formatDate(currentMatch.date,currentMatch.time)} · ${(currentMatch.players||[]).length}/${currentMatch.required}`;$('result-best-player').innerHTML='<option value="">Sem destaque</option>'+(currentMatch.players||[]).map(p=>`<option value="${p.playerId}">${p.name} · ${p.team}</option>`).join('');$('result-preview').innerHTML='';showScreen('result')}
 async function antiAbuseFactor(match){const sportId=match.sportId,date=match.date,ids=(match.players||[]).map(p=>p.playerId);const snap=await getDocs(query(refPath('matches'),where('sportId','==',sportId),where('date','==',date),where('status','==','finalizada')));let repeats=0;snap.docs.forEach(d=>{const other=d.data();const oids=(other.players||[]).map(p=>p.playerId);const overlap=ids.filter(id=>oids.includes(id)).length/Math.max(ids.length,1);if(overlap>=0.7)repeats++});if(repeats>=2)return .2;if(repeats>=1)return .5;return 1}
 function expected(a,b){return 1/(1+Math.pow(10,(b-a)/400))}
-async function saveResult(){if(!requireDb()||!resultMatchId)return;const snap=await getDoc(doc(db,'matches',resultMatchId));if(!snap.exists())return toast('Partida não encontrada.');const match=await hydrateMatch({id:snap.id,...snap.data()});if(match.status==='finalizada')return toast('Resultado já registrado.');const sport=findSport(match),req=startersRequired(sport),team1=(match.players||[]).filter(p=>p.team==='team1'),team2=(match.players||[]).filter(p=>p.team==='team2');if(team1.length+team2.length<req)return toast('Resultado não pontua: partida sem jogadores mínimos.');const s1=Number($('result-team1').value||0),s2=Number($('result-team2').value||0),winner=s1===s2?'draw':s1>s2?'team1':'team2',best=$('result-best-player').value||null,factor=await antiAbuseFactor(match);const all=[...team1,...team2];const docs=await Promise.all(all.map(p=>getDoc(doc(db,'players',p.playerId))));const pdata=docs.map((d,i)=>({entry:all[i],ref:d.ref,data:docData(d)||{name:all[i].name,phone:all[i].phone,xp:0,mmr:1000,matches:0,wins:0,draws:0,losses:0,bestPlayerCount:0,statsBySport:{}}}));const avg=(arr)=>arr.reduce((a,p)=>a+(pdata.find(x=>x.entry.playerId===p.playerId)?.data.mmr||1000),0)/Math.max(arr.length,1);const mmr1=avg(team1),mmr2=avg(team2),exp1=expected(mmr1,mmr2),exp2=expected(mmr2,mmr1),res1=winner==='draw'?.5:winner==='team1'?1:0,res2=winner==='draw'?.5:winner==='team2'?1:0;const updatedPlayers=[];for(const item of pdata){const e=item.entry,onTeam1=e.team==='team1',won=winner!=='draw'&&((winner==='team1')===onTeam1),draw=winner==='draw';let xp=10+(draw?15:won?30:5)+(e.role==='capitao'?5:0)+(best===e.playerId?20:0);xp=Math.round(xp*factor);const delta=Math.round(32*((onTeam1?res1:res2)-(onTeam1?exp1:exp2)));const old=item.data,oldSport=old.statsBySport?.[sport.id]||{xp:0,mmr:old.mmr||1000,matches:0,wins:0,draws:0,losses:0,bestPlayerCount:0};const patch={name:old.name||e.name,phone:old.phone||e.phone,xp:(old.xp||0)+xp,mmr:Math.round((old.mmr||1000)+delta),matches:(old.matches||0)+1,wins:(old.wins||0)+(won?1:0),draws:(old.draws||0)+(draw?1:0),losses:(old.losses||0)+(!won&&!draw?1:0),bestPlayerCount:(old.bestPlayerCount||0)+(best===e.playerId?1:0),updatedAt:nowIso(),statsBySport:{...(old.statsBySport||{}),[sport.id]:{xp:(oldSport.xp||0)+xp,mmr:Math.round((oldSport.mmr||old.mmr||1000)+delta),matches:(oldSport.matches||0)+1,wins:(oldSport.wins||0)+(won?1:0),draws:(oldSport.draws||0)+(draw?1:0),losses:(oldSport.losses||0)+(!won&&!draw?1:0),bestPlayerCount:(oldSport.bestPlayerCount||0)+(best===e.playerId?1:0)}}};await setDoc(item.ref,patch,{merge:true});updatedPlayers.push({...e,xpEarned:xp,mmrDelta:delta})}const result={team1Score:s1,team2Score:s2,winner,bestPlayerId:best,antiAbuseFactor:factor,submittedAt:nowIso(),xpApplied:true};await updateDoc(doc(db,'matches',match.id),{players:updatedPlayers,result,status:'finalizada',updatedAt:nowIso()});$('result-preview').innerHTML=`<div class="chip"><h4>Resultado registrado</h4><p>Time 1 ${s1} x ${s2} Time 2 · XP ${factor<1?'reduzido por anti-abuso':'normal'} · Ranking atualizado.</p></div>`;toast('Resultado salvo. XP, MMR e ranking atualizados.')}
+async function saveResult(){
+ if(!requireDb()||!resultMatchId)return;
+ const button=document.querySelector('#screen-result button[onclick*="saveResult"]');
+ if(button){button.disabled=true;button.textContent='Processando resultado…'}
+ try{
+  const team1Score=Number($('result-team1').value||0),team2Score=Number($('result-team2').value||0);
+  if(!Number.isSafeInteger(team1Score)||!Number.isSafeInteger(team2Score)||team1Score<0||team2Score<0||team1Score>99||team2Score>99){
+   toast('Informe placares inteiros entre 0 e 99.');return;
+  }
+  const functions=getFunctions(app,'southamerica-east1');
+  const submitMatchResult=httpsCallable(functions,'submitMatchResult');
+  const response=await submitMatchResult({
+   matchId:resultMatchId,
+   team1Score,
+   team2Score,
+   bestPlayerId:$('result-best-player').value||null
+  });
+  const data=response.data||{};
+  $('result-preview').innerHTML=`<div class="chip"><h4>Resultado registrado no servidor</h4><p>Time 1 ${data.team1Score} x ${data.team2Score} Time 2 · ${data.playersUpdated||0} jogadores atualizados · XP e MMR processados uma única vez.</p></div>`;
+  toast('Resultado validado. XP e MMR atualizados.');
+  await renderDashboard();
+ }catch(error){
+  const code=error?.code||'';
+  if(code.includes('already-exists'))toast('Esta partida já teve o resultado processado.');
+  else if(code.includes('permission-denied'))toast('Somente a arena autenticada responsável pode registrar o resultado.');
+  else toast(error?.message||'Não foi possível processar o resultado.');
+ }finally{
+  if(button){button.disabled=false;button.textContent='Salvar resultado, XP e MMR'}
+ }
+}
 async function initDeepLink(){if(!requireDb())return false;const hash=decodeURIComponent(location.hash||''),params=new URLSearchParams(location.search),token=params.get('partida')||params.get('token')||(hash.includes('partida=')?hash.split('partida=')[1]:'');if(token){const m=await findMatch(token);if(m){currentMatchId=m.id;currentMatch=m;showScreen('invite');return true}}return false}
 async function init(){if(!hasFirebase){showConfigAlert();showScreen('login');return}await loadArenaSession();document.querySelectorAll('.tab-btn').forEach(btn=>btn.addEventListener('click',()=>setTabs(btn.dataset.tab)));if(!(await initDeepLink()))showScreen(state.arena?'arena-dashboard':'login')}
 window.ArenaApp={showScreen,registerArena,loginArena,logout,addCourt,addSport,addSpace,addProduct,showCreateMatch,previewCapacity,createMatch,openMatchFromToken,joinMatch,shareCurrentMatch,gotoInviteStep,checkJoinForm,openMap,selectTeam,showRanking,renderRanking,saveResult};
