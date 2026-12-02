@@ -16,6 +16,7 @@ on:
     paths:
       - 'firestore.rules'
       - 'test/**'
+      - 'js/**'
       - 'firebase.json'
       - 'package.json'
       - '.github/workflows/**'
