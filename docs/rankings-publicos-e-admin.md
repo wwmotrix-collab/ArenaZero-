@@ -145,3 +145,15 @@ Na branch `feature/battle-lobby-saas-v2`:
 - A UI aguarda a restauração de sessão do Firebase Auth antes de tentar recuperar a arena.
 
 **Pendências críticas:** ainda há fluxos antigos de criação/edição de partidas, quadras, esportes, jogadores e leitura de dados usando acesso direto do navegador. As regras Firestore continuam abertas para as coleções antigas. Não aplicar regras restritivas em produção até migrar esses fluxos para funções autorizadas e validar o lobby público com projeções públicas. Configurar Firebase Phone Auth, domínio autorizado e política de SMS apenas para regiões necessárias (Brasil), e testar com números fictícios no ambiente de desenvolvimento.
+
+
+## Operação migrada para o backend — nova etapa
+
+- `createArenaMatch`: cria partida, capitão e índice privado de telefone no servidor; valida que esporte e quadra pertencem à arena autenticada; mantém telefone do capitão em `matchPrivate`, não no documento público.
+- `joinMatchAsPlayer`: atualiza a escalação em transação, evita duplicidade por jogador/partida e mantém telefone fora do roster público.
+- `updateOwnedArenaConfig`: atualiza somente listas permitidas de quadras, esportes, espaços e produtos, sempre pela titularidade autenticada.
+- `listOwnedArenaMatches`: fornece ao painel da arena partidas vinculadas ao UID autenticado.
+- `publicMatches/{token}`: projeção minimizada para convites públicos, somente leitura no cliente; criação e atualizações são feitas por Cloud Functions. Mantido fallback temporário para convites legados sem projeção.
+- `submitMatchResult`: sincroniza placar, XP/MMR e projeção pública na mesma transação.
+
+A inspeção estática atual encontrou zero chamadas diretas de `addDoc`, `setDoc` ou `updateDoc` no `js/app.js`. Isso não significa que todas as leituras estejam migradas: o fallback de convites legados e a tela de ranking ainda dependem de leituras diretas. As regras das coleções antigas continuam abertas e precisam ser fechadas após migração e testes.
