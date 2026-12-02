@@ -1,6 +1,7 @@
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { initializeApp, getApps } = require('firebase-admin/app');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
+const crypto = require('crypto');
 
 if (!getApps().length) initializeApp();
 const db = getFirestore();
@@ -17,20 +18,25 @@ exports.registerArena = onCall({ region: 'southamerica-east1' }, async (request)
   const name = String(request.data?.name || '').trim().replace(/\s+/g, ' ').slice(0, 80);
   if (phone.length < 10 || phone.length > 11) throw new HttpsError('failed-precondition', 'Telefone brasileiro verificado inválido.');
   if (!name) throw new HttpsError('invalid-argument', 'Informe o nome da arena.');
-  const existing = await db.collection('arenas').where('phone', '==', phone).limit(1).get();
-  if (!existing.empty) throw new HttpsError('already-exists', 'Este telefone já está associado a uma arena. Entre ou solicite recuperação.');
+  const phoneKey = crypto.createHash('sha256').update(phone).digest('hex');
+  const phoneIndexRef = db.collection('arenaPhoneIndex').doc(phoneKey);
   const ref = db.collection('arenas').doc();
-  await ref.create({
-    name,
-    phone,
-    ownerUid: request.auth.uid,
-    authMigrationVersion: 'firebase-phone-1.1.0',
-    courts: [],
-    sports: [],
-    spaces: [],
-    products: [],
-    createdAt: FieldValue.serverTimestamp(),
-    updatedAt: FieldValue.serverTimestamp(),
+  await db.runTransaction(async (tx) => {
+    const indexSnap = await tx.get(phoneIndexRef);
+    if (indexSnap.exists) throw new HttpsError('already-exists', 'Este telefone já está associado a uma arena. Entre ou solicite recuperação.');
+    tx.create(ref, {
+      name,
+      phone,
+      ownerUid: request.auth.uid,
+      authMigrationVersion: 'firebase-phone-1.1.0',
+      courts: [],
+      sports: [],
+      spaces: [],
+      products: [],
+      createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    tx.create(phoneIndexRef, { arenaId: ref.id, createdAt: FieldValue.serverTimestamp() });
   });
   return { arenaId: ref.id, created: true };
 });
