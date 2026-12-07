@@ -176,14 +176,18 @@ function makeMatch(index) {
 const matches = Array.from({ length: 30 }, (_, i) => makeMatch(i));
 
 async function writeDocs(items) {
-  let batch = db.batch();
   let count = 0;
-  for (const item of items) {
-    batch.set(db.collection(item.collection).doc(item.id), item.data, { merge: false });
-    count++;
-    if (count % 400 === 0) { await batch.commit(); batch = db.batch(); }
+  for (let offset = 0; offset < items.length; offset += 400) {
+    const chunk = items.slice(offset, offset + 400);
+    const refs = chunk.map((item) => db.collection(item.collection).doc(item.id));
+    const existing = await db.getAll(...refs);
+    const conflict = existing.find((snap) => snap.exists && snap.data()?.demoData !== true);
+    if (conflict) throw new Error('Documento existente não marcado como demo; carga interrompida sem sobrescrever: ' + conflict.ref.path);
+    const batch = db.batch();
+    chunk.forEach((item, index) => batch.set(refs[index], item.data, { merge: false }));
+    await batch.commit();
+    count += chunk.length;
   }
-  if (count % 400) await batch.commit();
   return count;
 }
 
@@ -200,10 +204,14 @@ async function main() {
     for (const group of collections) {
       const refs = group.items.map((x) => db.collection(group.collection).doc(x.id));
       for (let i = 0; i < refs.length; i += 400) {
+        const chunk = refs.slice(i, i + 400);
+        const snapshots = await db.getAll(...chunk);
+        const demoRefs = snapshots.filter((snap) => snap.exists && snap.data()?.demoData === true).map((snap) => snap.ref);
+        if (!demoRefs.length) continue;
         const batch = db.batch();
-        refs.slice(i, i + 400).forEach((ref) => batch.delete(ref));
+        demoRefs.forEach((ref) => batch.delete(ref));
         await batch.commit();
-        deleted += Math.min(400, refs.length - i);
+        deleted += demoRefs.length;
       }
     }
     console.log('Documentos de demonstração removidos:', deleted);
