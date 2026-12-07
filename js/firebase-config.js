@@ -1,10 +1,11 @@
-// Arena Zerø — configuração Firebase
-// A config web do Firebase não é segredo, mas as regras do Firestore precisam proteger leitura/escrita.
+// Arena Zerø — configuração Firebase do ambiente STAGING.
+// Esta configuração web é pública por natureza; proteja os dados com Security Rules
+// e restrinja a chave de API no Google Cloud às APIs/domínios necessários.
 export const firebaseConfig = {
-  apiKey: "AIzaSyC4lkOsawOGNwbJRxbNZbJ3Jh5vIZLolHM",
-  authDomain: "arenazero-2a0fd.firebaseapp.com",
-  projectId: "arenazero-2a0fd",
-  storageBucket: "arenazero-2a0fd.firebasestorage.app",
-  messagingSenderId: "110575183102",
-  appId: "1:110575183102:web:0939bee549518e85c0b1af"
+  apiKey: "AIzaSyBsIRQtvnfCXq0ug-E5hH5FAdEKPx0fOCis",
+  authDomain: "arenazero-staging-1986.firebaseapp.com",
+  projectId: "arenazero-staging-1986",
+  storageBucket: "arenazero-staging-1986.firebasestorage.app",
+  messagingSenderId: "950775339909",
+  appId: "1:950775339909:web:2879aa577ba17a988cc2ec"
 };
