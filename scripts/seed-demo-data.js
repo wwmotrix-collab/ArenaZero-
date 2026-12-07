@@ -121,7 +121,7 @@ function makeMatch(index) {
   const court = arenaData.courts[index % arenaData.courts.length];
   const matchId = 'demo-match-' + String(index + 1).padStart(3, '0');
   const token = 'DEMO' + String(index + 1).padStart(6, '0');
-  const isOpen = index % 5 === 4;
+  const isOpen = index % 7 === 6;
   const date = new Date(Date.now() + (index - 12) * 86400000).toISOString().slice(0, 10);
   const time = ['09:00','11:00','14:00','18:30','20:00'][index % 5];
   const perTeam = sport.playersPerTeam;
