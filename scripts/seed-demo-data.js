@@ -15,8 +15,8 @@
  * - Para apagar somente os documentos criados por este script:
  *     ARENAZERO_SEED_CONFIRM=YES ARENAZERO_SEED_DELETE=YES ... node ...
  */
-const { initializeApp, applicationDefault, getApps } = require('firebase-admin/app');
-const { getFirestore, Timestamp } = require('firebase-admin/firestore');
+const { initializeApp, applicationDefault, getApps } = require('../functions/node_modules/firebase-admin/app');
+const { getFirestore, Timestamp } = require('../functions/node_modules/firebase-admin/firestore');
 
 const projectId = process.env.GCLOUD_PROJECT || process.env.GOOGLE_CLOUD_PROJECT;
 if (process.env.ARENAZERO_SEED_CONFIRM !== 'YES') {
