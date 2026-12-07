@@ -1,12 +1,23 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /arenas/{id} { allow read, write: if true; }
-    match /courts/{id} { allow read, write: if true; }
-    match /sports/{id} { allow read, write: if true; }
-    match /matches/{id} { allow read, write: if true; }
-    match /participations/{id} { allow read, write: if true; }
-    match /players/{id} { allow read, write: if true; }
-    match /rankings/{id} { allow read, write: if true; }
+    // Convites usam tokens aleatórios não enumeráveis. Permitir apenas get,
+    // nunca listagem; a projeção contém somente dados necessários ao lobby.
+    match /publicMatches/{token} {
+      allow get: if resource.data.projectionVersion == 2;
+      allow list, create, update, delete: if false;
+    }
+
+    // Snapshot publicado pelo backend. O cliente só pode ler o documento atual.
+    match /publicRankings/{snapshotId} {
+      allow get: if snapshotId == 'current';
+      allow list, create, update, delete: if false;
+    }
+
+    // Todas as demais coleções são privadas. Cloud Functions usam Admin SDK
+    // e devem impor autorização por UID/claims em cada operação.
+    match /{document=**} {
+      allow read, write: if false;
+    }
   }
 }
