@@ -125,10 +125,14 @@ function makeMatch(index) {
   const date = new Date(Date.now() + (index - 12) * 86400000).toISOString().slice(0, 10);
   const time = ['09:00','11:00','14:00','18:30','20:00'][index % 5];
   const perTeam = sport.playersPerTeam;
-  const entries = Array.from({ length: Math.min(perTeam * 2, 4) }, (_, slot) => {
+  const team1Score = index % 4 + 2;
+  const team2Score = index % 3;
+  const winner = team1Score === team2Score ? 'draw' : team1Score > team2Score ? 'team1' : 'team2';
+  const participantCount = isOpen ? Math.max(2, perTeam) : perTeam * 2;
+  const entries = Array.from({ length: participantCount }, (_, slot) => {
     const p = players[(index * 2 + slot) % players.length];
     const team = slot % 2 === 0 ? 'team1' : 'team2';
-    const result = isOpen ? null : (slot % 2 === 0 ? (index % 2 ? 'loss' : 'win') : (index % 2 ? 'win' : 'loss'));
+    const result = isOpen ? null : (winner === 'draw' ? 'draw' : winner === team ? 'win' : 'loss');
     return {
       id: matchId + '-entry-' + (slot + 1), playerId: p.id, name: p.name,
       role: slot === 0 ? 'capitao' : 'player', team,
@@ -138,8 +142,7 @@ function makeMatch(index) {
   });
   const status = isOpen ? 'aberta' : 'finalizada';
   const result = isOpen ? null : {
-    team1Score: index % 4 + 2, team2Score: index % 3,
-    winner: index % 2 ? 'team2' : 'team1',
+    team1Score, team2Score, winner,
     bestPlayerId: entries[0].playerId, bestPlayerName: entries[0].name,
     xpRulesVersion: 'demo-seed', mmrRulesVersion: 'demo-seed',
     xpApplied: true, submittedAt: iso, submittedBy: 'demo-owner-' + String(index % 10 + 1).padStart(2, '0'),
