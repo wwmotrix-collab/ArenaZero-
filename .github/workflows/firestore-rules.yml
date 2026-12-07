@@ -7,6 +7,7 @@ on:
       - 'test/**'
       - 'js/**'
       - 'functions/**'
+      - 'scripts/**'
       - 'firebase.json'
       - 'package.json'
       - '.github/workflows/**'
@@ -36,4 +37,4 @@ jobs:
       - run: npm install
       - run: npm run test:rules
       - name: Check backend JavaScript syntax
-        run: for file in functions/*.js js/*.js; do node --check "$file"; done
+        run: for file in functions/*.js js/*.js scripts/*.js; do node --check "$file"; done
